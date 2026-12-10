@@ -11,7 +11,7 @@
 | `POST /api/score` | тело `{ score }` → `{ best, rank }`; хранится лучший результат игрока. Нет начатой партии — 409, очков больше, чем можно набрать за время партии, — 422 |
 | `GET /api/referrals` | `{ link, invited, unclaimed }`: ссылка-приглашение `…?startapp=ref_<id>`, сколько друзей пришло, за скольких награда не забрана |
 | `POST /api/referrals/claim` | `{ claimed }`: отмечает награду забранной; монеты (`REFERRAL.reward` за друга) начисляет игра |
-| `POST /api/errors` | тело `{ message, stack, version, platform }`: ошибка из игры, без подписи. Одинаковые складываются в одну строку со счётчиком, разных хранится не больше 1000 |
+| `POST /api/errors` | тело `{ message, stack, version, platform }`: ошибка из игры, без подписи. Одинаковые складываются в одну строку со счётчиком, разных хранится не больше 1000 — новая вытесняет самую давнюю по `last_seen` |
 | `POST /api/events` | событие аналитики, без подписи: `{ type: 'launch', device, version, platform }` при запуске или `{ type: 'run', …, score, wave, seconds, cause }` после гибели. `device` — случайный id устройства из игры, не Telegram-id |
 | `POST /api/share` | тело `{ score }` → `{ id }`: сообщение с результатом, подготовленное через Bot API `savePreparedInlineMessage`; игра открывает его в `WebApp.shareMessage(id)` |
 

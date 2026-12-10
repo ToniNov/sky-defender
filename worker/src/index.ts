@@ -203,7 +203,10 @@ async function share(request: Request, env: Env): Promise<Response> {
   return json({ id });
 }
 
-/** Ошибка из игры. Повтор известной — +1 к счётчику; новая записывается, пока таблица не заполнена. */
+/**
+ * Ошибка из игры. Повтор известной — +1 к счётчику. Новая записывается всегда:
+ * если таблица заполнена, сначала удаляются те, что дольше всех не повторялись.
+ */
 async function reportError(request: Request, env: Env): Promise<Response> {
   const report = parseErrorReport(await request.json().catch(() => null));
   if (!report) return fail('bad-report', 400);
@@ -213,13 +216,19 @@ async function reportError(request: Request, env: Env): Promise<Response> {
     .bind(now, fingerprint)
     .run();
   if (seen.meta.changes === 0) {
-    await env.DB.prepare(
-      `INSERT INTO errors (fingerprint, message, stack, version, platform, first_seen, last_seen)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?6 WHERE (SELECT COUNT(*) FROM errors) < ?7
-       ON CONFLICT (fingerprint) DO UPDATE SET count = count + 1, last_seen = excluded.last_seen`,
-    )
-      .bind(fingerprint, report.message, report.stack, report.version, report.platform, now, ERRORS_MAX)
-      .run();
+    // batch в D1 — одна транзакция: удаление и вставка не перемешаются с соседним запросом
+    await env.DB.batch([
+      env.DB.prepare(
+        `DELETE FROM errors WHERE fingerprint IN (
+           SELECT fingerprint FROM errors ORDER BY last_seen
+           LIMIT max(0, (SELECT COUNT(*) FROM errors) - ?1 + 1))`,
+      ).bind(ERRORS_MAX),
+      env.DB.prepare(
+        `INSERT INTO errors (fingerprint, message, stack, version, platform, first_seen, last_seen)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+         ON CONFLICT (fingerprint) DO UPDATE SET count = count + 1, last_seen = excluded.last_seen`,
+      ).bind(fingerprint, report.message, report.stack, report.version, report.platform, now),
+    ]);
   }
   return json({ ok: true });
 }
