@@ -14,7 +14,12 @@ export default defineConfig(({ mode }) => {
   return {
     base: './', // работает с любого пути, в т.ч. GitHub Pages
     plugins: [react(), ...(single ? [viteSingleFile(), stripTelegramScript()] : [])],
-    build: { chunkSizeWarningLimit: 1500, ...(single ? { outDir: 'dist-single' } : {}) },
+    build: {
+      // 'hidden': карты .map пишутся, но ссылки на них в .js нет; на Pages их не выкладываем (deploy.yml),
+      // а храним артефактом сборки — для расшифровки стеков из npm run api:errors (scripts/map-stack.mjs)
+      sourcemap: single ? false : 'hidden',
+      ...(single ? { outDir: 'dist-single' } : {}),
+    },
     server: { host: true }, // доступ с телефона в локальной сети
     test: { include: ['src/**/*.test.ts', 'worker/src/**/*.test.ts'] }, // Vitest: только тесты логики; e2e/ — Playwright
   }

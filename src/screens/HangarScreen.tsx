@@ -9,7 +9,7 @@ import {
   type UpgradeName,
   type WeaponKind,
 } from '../game/balance';
-import { skinImage } from '../game/ships';
+import { skinImage } from '../game/shipFiles';
 import type { Progress } from '../progress';
 import { CoinIcon } from '../ui/CoinIcon';
 import { Screen } from '../ui/Screen';

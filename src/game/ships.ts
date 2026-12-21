@@ -1,6 +1,6 @@
 import { Assets, type Texture } from 'pixi.js';
-import { SKIN_NAMES, type SkinName } from './balance';
-import { skinSvg } from './skins';
+import { SKIN_NAMES } from './balance';
+import { shipFileUrl as fileUrl } from './shipFiles';
 import { planeTexture, type TextureName } from './textures';
 
 /**
@@ -8,9 +8,6 @@ import { planeTexture, type TextureName } from './textures';
  * Как их делать — docs/art-brief.md. Если картинки нет или она не загрузилась,
  * остаётся векторный рисунок из textures.ts / skins.ts.
  */
-const FILES = import.meta.glob<string>('../assets/ships/*.png', { eager: true, query: '?url', import: 'default' });
-const fileUrl = (file: string): string | undefined => FILES[`../assets/ships/${file}.png`];
-
 /** Какой файл у какой текстуры и каким квадратом (px на экране) её показывать. */
 const SHIPS: Partial<Record<TextureName, { file: string; size: number }>> = {
   ...Object.fromEntries(SKIN_NAMES.map((skin) => [planeTexture(skin), { file: `player-${skin}`, size: 64 }])),
@@ -42,7 +39,3 @@ export async function loadShipTextures(): Promise<ShipTextures> {
   );
   return Object.fromEntries(entries.filter((e) => e !== null));
 }
-
-/** Картинка скина для <img> в меню и ангаре: нарисованная, а если её нет — векторная. */
-export const skinImage = (skin: SkinName) =>
-  fileUrl(`player-${skin}`) ?? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(skinSvg(skin))}`;

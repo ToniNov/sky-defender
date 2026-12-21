@@ -1,7 +1,6 @@
-import { Application } from '@pixi/react';
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { apiEnabled, canSubmit } from './api';
-import { Game, type Phase } from './game/Game';
+import type { Phase } from './game/Game';
 import type { Overlay } from './hooks/types';
 import { useAppShell } from './hooks/useAppShell';
 import { useProgress } from './hooks/useProgress';
@@ -23,6 +22,9 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { TutorialHint } from './screens/TutorialHint';
 import { canShareMessage, userName } from './telegram';
 import './App.css';
+
+// Сцена с Pixi — отдельным чанком: меню не ждёт загрузки движка
+const GameStage = lazy(() => import('./game/GameStage'));
 
 /** «Поделиться» работает только в Telegram, с сервером и новым клиентом (Bot API 8.0+). */
 const canShare = canSubmit && canShareMessage;
@@ -55,15 +57,9 @@ export default function App() {
 
   return (
     <div className="app">
-      <Application
-        resizeTo={window}
-        backgroundAlpha={0}
-        antialias
-        autoDensity
-        resolution={Math.min(window.devicePixelRatio || 1, 2)}
-      >
-        <Game phase={phase} session={run.session} events={run.events} loadout={save.loadout} />
-      </Application>
+      <Suspense fallback={null}>
+        <GameStage phase={phase} session={run.session} events={run.events} loadout={save.loadout} />
+      </Suspense>
 
       {inGame && (
         <Hud
@@ -90,6 +86,7 @@ export default function App() {
           newFriends={canSubmit ? (social.referrals?.unclaimed ?? 0) : null}
           best={progress.best}
           coins={progress.coins}
+          ready={run.ready}
           onStart={start}
           onOpen={setOverlay}
         />

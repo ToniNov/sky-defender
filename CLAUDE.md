@@ -24,6 +24,7 @@ npm run test:e2e     # e2e-тесты Playwright (сам поднимает dev-
 npm run api:dev      # API локально, http://localhost:8787 (нужен worker/.dev.vars с BOT_TOKEN)
 npm run api:migrate:local  # миграции D1 локально; api:migrate — в боевую базу
 npm run api:errors   # последние 20 ошибок игроков из боевой базы
+npm run errors:map -- <папка> < stack.txt  # расшифровать стек по картам (артефакт sourcemaps-<commit> из деплоя)
 npm run api:stats    # аналитика по дням за 14 дней: запуски, игроки, партии, среднее время и очки
 npm run api:deaths   # где умирают за 7 дней: волна × чем сбит
 npm run api:weapons  # оружие за 7 дней: основное × стартовое — партии, среднее время, очки, волна
@@ -52,6 +53,7 @@ src/
   errors.ts        сбор ошибок: window.onerror/unhandledrejection → api.ts (раз за сессию, не больше 5); ErrorBoundary.tsx — экран «Что-то пошло не так»
   *.test.ts        тесты логики Vitest рядом с модулем
   game/
+    GameStage.tsx  холст Pixi со сценой; App грузит его лениво (React.lazy) — Pixi в отдельном чанке, меню не ждёт движок
     Game.tsx       мост React ↔ Pixi: создаёт World, передаёт тики (useTick) и ввод
     World.ts       дирижёр мира: порядок кадра, события для React, правила на стыке модулей (сбит враг, урон, бонус, бомба)
     world/         модули мира (обычные TS-классы без React):
@@ -70,7 +72,8 @@ src/
     textures.ts    векторная графика (Graphics), запекается в текстуры при старте
     weaponLook.ts  как выглядит вид оружия (цвет, буква, название) — без Pixi, общее для текстур и HUD
     skins.ts       скины самолёта как SVG-строки — запасной вариант, если нет картинки
-    ships.ts       нарисованные корабли src/assets/ships/*.png: загрузка через Assets.load, размер на экране, картинка скина для <img>
+    ships.ts       нарисованные корабли src/assets/ships/*.png: загрузка через Assets.load, размер на экране
+    shipFiles.ts   адреса картинок кораблей и картинка скина для <img> — без Pixi (её берут меню и ангар)
     debug.ts       типы отладочного API `window.__world` для e2e-тестов (только dev)
 e2e/               тесты Playwright: helpers.ts + spec-файлы по темам
 worker/            API на Cloudflare Workers (свой tsconfig.worker.json, типы Workers); настройка — worker/README.md
@@ -84,15 +87,17 @@ worker/            API на Cloudflare Workers (свой tsconfig.worker.json, �
   migrations/        SQL-миграции D1 (новая схема — новый файл 000N_*.sql)
   wrangler.toml      конфиг воркера: база D1, ALLOWED_ORIGINS
 ROADMAP.md         план развития по версиям — задачи брать отсюда
+scripts/map-stack.mjs  расшифровка минифицированного стека по картам исходников
 docs/art-brief.md  бриф на графику кораблей: требования и промпты для генерации моделей
 ```
 
 ## Архитектура — важно соблюдать
 
 - **Игровая логика живёт в `World.ts` и модулях `world/` — обычных TS-классах, не в React.** Объекты обновляются напрямую каждый кадр. Не переносить сущности игры (пули, врагов, частицы) в React state/компоненты — будет тормозить.
-- **React получает от мира только редкие события** через интерфейс `WorldEvents` (score, lives, weapon, combo, hit, kill, powerUp, coins, wave, bossDown, gameOver). Новое событие для UI → добавить в `WorldEvents`, прокинуть в `Game.tsx` и обработать в `App.tsx`.
+- **React получает от мира только редкие события** через интерфейс `WorldEvents` (score, lives, weapon, combo, hit, kill, powerUp, coins, wave, bossDown, gameOver, ready — его зовёт Game.tsx, когда сцена загружена). Новое событие для UI → добавить в `WorldEvents`, прокинуть в `Game.tsx` и обработать в `App.tsx`.
 - **Фазы игры** (`menu | playing | paused | over`) хранятся в `App.tsx`. `World.update(dt, mode)` получает `run | idle | frozen`.
 - **Графика:** новый спрайт — добавить имя в `TextureName` и функцию рисования в `makeTextures`. Картинки-файлы, когда появятся, класть в `src/assets/` и грузить через `Assets.load`.
+- **Экраны, хуки и всё вне `src/game/` не импортируют `pixi.js` и модули, которые его тянут** (`ships.ts`, `textures.ts`, `World.ts` — только `import type`), иначе Pixi вернётся в главный чанк и меню снова будет ждать движок.
 - **Pixi-классы в JSX** нужно регистрировать через `extend({ ... })`, теги с префиксом `pixi` (`<pixiContainer>`).
 - **Удаление объектов** — через `removeAt()` из `world/pool.ts` (swap-and-pop + `destroy()`), чтобы не было утечек.
 - **Где что менять:** поведение одного вида объектов — в его модуле (`Enemies`, `Pickups`…); событие, которое задевает несколько модулей (сбит враг → очки, монеты, бонусы), — в `World.ts`; формулы и числовые решения — чистыми функциями в `world/rules.ts` с тестом. Модули знают друг о друге только то, что им передали в конструктор.

@@ -1,9 +1,12 @@
 import { version } from '../../package.json';
 import type { SkinName } from '../game/balance';
-import { skinImage } from '../game/ships';
+import { skinImage } from '../game/shipFiles';
 import type { Overlay } from '../hooks/types';
 import { CoinIcon } from '../ui/CoinIcon';
 import { Screen } from '../ui/Screen';
+
+const START = 'Взлететь';
+const LOADING = 'Загрузка…';
 
 export function MenuScreen({
   skin,
@@ -14,6 +17,7 @@ export function MenuScreen({
   newFriends,
   best,
   coins,
+  ready,
   onStart,
   onOpen,
 }: {
@@ -28,6 +32,8 @@ export function MenuScreen({
   newFriends: number | null;
   best: number;
   coins: number;
+  /** Сцена с Pixi загружена; пока нет — вместо «Взлететь» неактивная «Загрузка…». */
+  ready: boolean;
   onStart: () => void;
   onOpen: (overlay: Overlay) => void;
 }) {
@@ -54,8 +60,8 @@ export function MenuScreen({
             {dailyCoins}
           </button>
         )}
-        <button className="btn primary" onClick={onStart}>
-          Взлететь
+        <button className="btn primary" onClick={onStart} disabled={!ready}>
+          {ready ? START : LOADING}
         </button>
         <div className="menu-row">
           <button className="btn ghost" onClick={() => onOpen('hangar')}>

@@ -7,7 +7,7 @@
 export const MESSAGE_MAX = 300;
 export const STACK_MAX = 2000;
 const SHORT_MAX = 40;
-/** Сколько разных ошибок храним: дальше новые не записываются, повторы старых считаются. */
+/** Сколько разных ошибок храним: новая вытесняет ту, что дольше всех не повторялась. */
 export const ERRORS_MAX = 1000;
 
 export interface ErrorReport {

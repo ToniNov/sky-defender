@@ -40,8 +40,9 @@ test('щитоносец получает урон, если пролететь 
 });
 
 test('камикадзе целится и таранит игрока', async ({ page }) => {
+  // без стрельбы: на последних метрах тарана камикадзе влетает в колонну пуль, и его могут сбить раньше
+  await setCheats(page, { holdFire: true });
   const { w, player } = await snapshot(page);
-  // ставим камикадзе вне линии огня, иначе его собьют, пока он целится
   await movePlayer(page, w - 40, player.y);
   await spawnEnemy(page, 'kamikaze', 40, 60);
   await expect.poll(async () => (await snapshot(page)).lives, { timeout: 5000 }).toBe(2);

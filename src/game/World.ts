@@ -78,6 +78,8 @@ export interface WorldEvents {
   /** Сбит флагман; flawless — игрок не потерял ни одной жизни, пока тот был на поле. */
   bossDown(flawless: boolean): void;
   gameOver(score: number, death: Death): void;
+  /** Сцена построена и подключена — можно начинать партию. Зовёт Game.tsx (сцена грузится лениво), не сам мир. */
+  ready(): void;
 }
 
 export type { HitCause, Killer };
