@@ -9,6 +9,7 @@ import {
   type UpgradeName,
   type WeaponKind,
 } from '../game/balance';
+import { skinShown } from '../game/season';
 import { skinImage } from '../game/shipFiles';
 import type { Progress } from '../progress';
 import { CoinIcon } from '../ui/CoinIcon';
@@ -25,6 +26,8 @@ const UPGRADE_INFO: Record<UpgradeName, { title: string; effect: (level: number)
   magnet: { title: 'Сильный магнит', effect: (l) => `+${l * UPGRADES.magnet.timeStep} с действия` },
 };
 
+const FREE = 'Бесплатно';
+
 const SKIN_TITLE: Record<SkinName, string> = {
   classic: 'Классика',
   sunset: 'Закат',
@@ -33,6 +36,7 @@ const SKIN_TITLE: Record<SkinName, string> = {
   delta: 'Дельта',
   stealth: 'Стелс',
   biplane: 'Ретро',
+  frost: 'Мороз',
 };
 
 export function HangarScreen({
@@ -40,12 +44,15 @@ export function HangarScreen({
   onBuy,
   onPickSkin,
   onPickWeapon,
+  festive,
   onClose,
 }: {
   progress: Progress;
   onBuy: (name: UpgradeName) => void;
   onPickSkin: (skin: SkinName) => void;
   onPickWeapon: (kind: WeaponKind) => void;
+  /** Новогодние праздники: в скинах виден праздничный. */
+  festive: boolean;
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<'upgrades' | 'weapons' | 'skins'>('upgrades');
@@ -68,7 +75,7 @@ export function HangarScreen({
         </button>
       </div>
       {tab === 'skins' ? (
-        <SkinGrid progress={progress} onPick={onPickSkin} />
+        <SkinGrid progress={progress} festive={festive} onPick={onPickSkin} />
       ) : tab === 'weapons' ? (
         <WeaponGrid weapons={progress.weapons} coins={progress.coins} onPick={onPickWeapon} />
       ) : (
@@ -120,11 +127,11 @@ function UpgradeList({ progress, onBuy }: { progress: Progress; onBuy: (name: Up
   );
 }
 
-function SkinGrid({ progress, onPick }: { progress: Progress; onPick: (skin: SkinName) => void }) {
+function SkinGrid({ progress, festive, onPick }: { progress: Progress; festive: boolean; onPick: (skin: SkinName) => void }) {
   const { owned, selected } = progress.skins;
   return (
     <ul className="skins">
-      {SKIN_NAMES.map((skin) => {
+      {SKIN_NAMES.filter((skin) => skinShown(skin, owned, festive)).map((skin) => {
         const title = SKIN_TITLE[skin];
         const cost = SKINS[skin].cost;
         const has = owned.includes(skin);
@@ -137,6 +144,10 @@ function SkinGrid({ progress, onPick }: { progress: Progress; onPick: (skin: Ski
             ) : has ? (
               <button className="btn buy" onClick={() => onPick(skin)} aria-label={`Выбрать скин: ${title}`}>
                 Выбрать
+              </button>
+            ) : cost === 0 ? (
+              <button className="btn buy" onClick={() => onPick(skin)} aria-label={`Взять скин: ${title} бесплатно`}>
+                {FREE}
               </button>
             ) : (
               <button

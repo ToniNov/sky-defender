@@ -39,7 +39,7 @@ export default function App() {
 
   const shell = useAppShell(phase, setPhase, overlay, close);
   const settings = useSettings();
-  const save = useProgress();
+  const save = useProgress(shell.festive);
   const tutorial = useTutorial(phase);
   const social = useSocial(save.store, overlay);
   const run = useRun(save.store, phase, setPhase);
@@ -89,6 +89,7 @@ export default function App() {
           best={progress.best}
           coins={progress.coins}
           ready={run.ready}
+          festive={shell.festive}
           onStart={start}
           onOpen={setOverlay}
         />
@@ -114,6 +115,7 @@ export default function App() {
           onBuy={save.buyUpgrade}
           onPickSkin={save.pickSkin}
           onPickWeapon={save.pickWeapon}
+          festive={shell.festive}
           onClose={close}
         />
       )}

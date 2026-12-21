@@ -244,6 +244,7 @@ export const POWER_UP = {
     shield: 0.03,
     magnet: 0.025,
     bomb: 0.015,
+    gift: 0.04, // подарок с монетами — только в новогодние праздники (NEW_YEAR), в другое время не выпадает
   },
   bossLifeChance: 0.5, // с босса всегда бонус: жизнь (если не максимум) или капсула оружия
   weaponCycle: 2, // вид оружия в летящей капсуле меняется с таким периодом
@@ -344,11 +345,21 @@ export const SKINS = {
   delta: { cost: 400 },
   stealth: { cost: 500 },
   biplane: { cost: 600 },
+  frost: { cost: 0 }, // праздничный (FESTIVE_SKINS): в праздники бесплатно, потом — только у тех, кто успел взять
 } as const;
 
 export type SkinName = keyof typeof SKINS;
 export const SKIN_NAMES = Object.keys(SKINS) as SkinName[];
 export const DEFAULT_SKIN: SkinName = 'classic';
+/** Праздничные скины: получить можно только во время события, взятый остаётся навсегда. */
+export const FESTIVE_SKINS: readonly SkinName[] = ['frost'];
+
+/** Новогоднее событие: снег на фоне, подарки с монетами, праздничный скин. Даты включительно, по времени игрока. */
+export const NEW_YEAR = {
+  from: { month: 12, day: 20 },
+  to: { month: 1, day: 10 },
+  giftCoins: 10, // монет в подарке
+} as const;
 
 export type PowerUpKind = keyof typeof POWER_UP.drops;
 

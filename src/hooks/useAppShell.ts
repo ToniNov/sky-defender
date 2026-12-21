@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { music } from '../audio';
 import type { Phase } from '../game/Game';
+import { isNewYear } from '../game/season';
 import { backButton, initTelegram, openLink, openTelegramLink } from '../telegram';
 import type { Overlay } from './types';
 
@@ -14,6 +15,9 @@ type SetPhase = (update: Phase | ((p: Phase) => Phase)) => void;
  * Esc / P на компьютере, системная кнопка «Назад», музыка только в бою, ссылки с экрана «Об игре».
  */
 export function useAppShell(phase: Phase, setPhase: SetPhase, overlay: Overlay | null, closeOverlay: () => void) {
+  // Новогодние праздники — по дате при запуске (мир решает так же сам, см. World.festive)
+  const [festive] = useState(() => isNewYear(new Date()));
+
   useEffect(() => {
     initTelegram();
   }, []);
@@ -64,6 +68,7 @@ export function useAppShell(phase: Phase, setPhase: SetPhase, overlay: Overlay |
   }, [phase]);
 
   return {
+    festive,
     hasChannel: CHANNEL_URL !== null,
     openChannel: () => CHANNEL_URL && openTelegramLink(CHANNEL_URL),
     // privacy.html лежит рядом с игрой (public/); относительный адрес отбрасывает #tgWebAppData и ?query

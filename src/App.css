@@ -603,6 +603,16 @@
   cursor: pointer;
 }
 
+.festive {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(232, 52, 78, 0.18);
+  border: 1px solid rgba(255, 90, 110, 0.35);
+  color: var(--ink);
+  font-size: 13px;
+}
+
 .about-tips {
   margin: 0 0 8px;
   padding-left: 20px;

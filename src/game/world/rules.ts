@@ -125,10 +125,14 @@ export function killScore(kind: EnemyKind, combo: number) {
 
 const DROP_KINDS = Object.keys(POWER_UP.drops) as PowerUpKind[];
 
-/** Бонус с обычного врага; r — случайное число от 0 до 1. Шансы — POWER_UP.drops, в сумме меньше 1. */
-export function rollDrop(r: number): PowerUpKind | null {
+/**
+ * Бонус с обычного врага; r — случайное число от 0 до 1. Шансы — POWER_UP.drops, в сумме меньше 1.
+ * Подарок выпадает только в праздники (festive), иначе его доля достаётся «ничего не выпало».
+ */
+export function rollDrop(r: number, festive = false): PowerUpKind | null {
   let left = r;
   for (const kind of DROP_KINDS) {
+    if (kind === 'gift' && !festive) continue;
     left -= POWER_UP.drops[kind];
     if (left < 0) return kind;
   }

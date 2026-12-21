@@ -99,7 +99,8 @@ test('сохранение версии 4 получает классическ�
 });
 
 test('в ангаре показаны нарисованные модели, а не векторные', async ({ page }) => {
-  await openWithSave(page, {});
+  // праздничный скин в сохранении — чтобы он был в списке и после праздников (иначе скрыт)
+  await openWithSave(page, { skins: { owned: ['classic', 'frost'], selected: 'classic' } });
   await openSkins(page);
   const images = page.locator('img[src*="player-"]');
   await expect(images).toHaveCount(SKIN_NAMES.length);

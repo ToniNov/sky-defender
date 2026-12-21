@@ -15,6 +15,11 @@ export const planeTexture = (skin: SkinName): PlaneTextureName => `plane_${skin}
 
 const CAPSULE_LETTER_COLOR = 0x1a1030;
 
+// Новогодний подарок
+const GIFT_BOX = 0xe8344e;
+const GIFT_LID = 0xff5a6e;
+const GIFT_RIBBON = 0xffd23f;
+
 /** Капсула оружия каждого вида: capsule_gun, capsule_spread… */
 export type CapsuleTextureName = `capsule_${WeaponKind}`;
 export const capsuleTexture = (kind: WeaponKind): CapsuleTextureName => `capsule_${kind}`;
@@ -43,6 +48,8 @@ export type TextureName =
   | 'shield'
   | 'magnet'
   | 'bomb'
+  | 'gift'
+  | 'snowflake'
   | 'shieldBubble'
   | 'magnetRing'
   | 'coin';
@@ -229,6 +236,22 @@ export function makeTextures(renderer: Renderer, ships: ShipTextures = {}): Text
 
     star: bake((g) => {
       g.circle(2, 2, 2).fill(0xffffff);
+    }),
+
+    // Снежинка для новогоднего снега: мягкая белая точка
+    snowflake: bake((g) => {
+      g.circle(4, 4, 4).fill({ color: 0xffffff, alpha: 0.35 });
+      g.circle(4, 4, 2.4).fill(0xffffff);
+    }),
+
+    // Бонус: новогодний подарок — коробка с бантом
+    gift: bake((g) => {
+      g.circle(14, 14, 14).fill({ color: GIFT_BOX, alpha: 0.25 });
+      g.roundRect(6, 11, 16, 12, 2).fill(GIFT_BOX);
+      g.roundRect(5, 8, 18, 5, 1.5).fill(GIFT_LID);
+      g.rect(12.5, 8, 3, 15).fill(GIFT_RIBBON);
+      g.ellipse(10.5, 6.5, 3.5, 2.2).stroke({ width: 1.8, color: GIFT_RIBBON });
+      g.ellipse(17.5, 6.5, 3.5, 2.2).stroke({ width: 1.8, color: GIFT_RIBBON });
     }),
 
     // Бонус: дополнительная жизнь
