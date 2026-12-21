@@ -15,7 +15,6 @@ export default defineConfig(({ mode }) => {
     base: './', // работает с любого пути, в т.ч. GitHub Pages
     plugins: [react(), ...(single ? [viteSingleFile(), stripTelegramScript()] : [])],
     build: {
-      chunkSizeWarningLimit: 1500,
       // 'hidden': карты .map пишутся, но ссылки на них в .js нет; на Pages их не выкладываем (deploy.yml),
       // а храним артефактом сборки — для расшифровки стеков из npm run api:errors (scripts/map-stack.mjs)
       sourcemap: single ? false : 'hidden',
