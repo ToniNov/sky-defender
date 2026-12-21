@@ -24,6 +24,7 @@ npm run test:e2e     # e2e-тесты Playwright (сам поднимает dev-
 npm run api:dev      # API локально, http://localhost:8787 (нужен worker/.dev.vars с BOT_TOKEN)
 npm run api:migrate:local  # миграции D1 локально; api:migrate — в боевую базу
 npm run api:errors   # последние 20 ошибок игроков из боевой базы
+npm run errors:map -- <папка> < stack.txt  # расшифровать стек по картам (артефакт sourcemaps-<commit> из деплоя)
 npm run api:stats    # аналитика по дням за 14 дней: запуски, игроки, партии, среднее время и очки
 npm run api:deaths   # где умирают за 7 дней: волна × чем сбит
 npm run api:weapons  # оружие за 7 дней: основное × стартовое — партии, среднее время, очки, волна
@@ -84,6 +85,7 @@ worker/            API на Cloudflare Workers (свой tsconfig.worker.json, �
   migrations/        SQL-миграции D1 (новая схема — новый файл 000N_*.sql)
   wrangler.toml      конфиг воркера: база D1, ALLOWED_ORIGINS
 ROADMAP.md         план развития по версиям — задачи брать отсюда
+scripts/map-stack.mjs  расшифровка минифицированного стека по картам исходников
 docs/art-brief.md  бриф на графику кораблей: требования и промпты для генерации моделей
 ```
 
