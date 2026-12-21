@@ -86,6 +86,7 @@ export default function App() {
           newFriends={canSubmit ? (social.referrals?.unclaimed ?? 0) : null}
           best={progress.best}
           coins={progress.coins}
+          ready={run.ready}
           onStart={start}
           onOpen={setOverlay}
         />

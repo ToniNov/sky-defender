@@ -60,6 +60,7 @@ function GameScene({ phase, session, events, loadout, ships }: Props & { ships: 
       wave: (n) => ev().wave(n),
       bossDown: (f) => ev().bossDown(f),
       gameOver: (s, d) => ev().gameOver(s, d),
+      ready: () => ev().ready(),
     });
   }, [app, ships]);
 
@@ -80,6 +81,7 @@ function GameScene({ phase, session, events, loadout, ships }: Props & { ships: 
     const onResize = () => world.resize(app.screen.width, app.screen.height);
     onResize();
     app.renderer.on('resize', onResize);
+    eventsRef.current.ready();
     return () => {
       app.renderer.off('resize', onResize);
       container.removeChild(world.root);

@@ -762,6 +762,13 @@
   box-shadow: 0 8px 24px rgba(255, 159, 28, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.15);
 }
 
+.btn.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
 .btn.ghost {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid var(--line);

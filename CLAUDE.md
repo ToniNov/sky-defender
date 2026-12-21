@@ -94,7 +94,7 @@ docs/art-brief.md  бриф на графику кораблей: требова
 ## Архитектура — важно соблюдать
 
 - **Игровая логика живёт в `World.ts` и модулях `world/` — обычных TS-классах, не в React.** Объекты обновляются напрямую каждый кадр. Не переносить сущности игры (пули, врагов, частицы) в React state/компоненты — будет тормозить.
-- **React получает от мира только редкие события** через интерфейс `WorldEvents` (score, lives, weapon, combo, hit, kill, powerUp, coins, wave, bossDown, gameOver). Новое событие для UI → добавить в `WorldEvents`, прокинуть в `Game.tsx` и обработать в `App.tsx`.
+- **React получает от мира только редкие события** через интерфейс `WorldEvents` (score, lives, weapon, combo, hit, kill, powerUp, coins, wave, bossDown, gameOver, ready — его зовёт Game.tsx, когда сцена загружена). Новое событие для UI → добавить в `WorldEvents`, прокинуть в `Game.tsx` и обработать в `App.tsx`.
 - **Фазы игры** (`menu | playing | paused | over`) хранятся в `App.tsx`. `World.update(dt, mode)` получает `run | idle | frozen`.
 - **Графика:** новый спрайт — добавить имя в `TextureName` и функцию рисования в `makeTextures`. Картинки-файлы, когда появятся, класть в `src/assets/` и грузить через `Assets.load`.
 - **Экраны, хуки и всё вне `src/game/` не импортируют `pixi.js` и модули, которые его тянут** (`ships.ts`, `textures.ts`, `World.ts` — только `import type`), иначе Pixi вернётся в главный чанк и меню снова будет ждать движок.

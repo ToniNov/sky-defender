@@ -17,6 +17,7 @@ const QUEST_TOAST_MS = 2600;
  */
 export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Phase) => void) {
   const [session, setSession] = useState(0);
+  const [ready, setReady] = useState(false); // сцена с Pixi загружена — можно взлетать
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
   const [weapon, setWeapon] = useState<Weapon>({ kind: DEFAULT_WEAPON, level: 1 });
@@ -135,9 +136,10 @@ export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Pha
         setPhase('over');
         haptic.notify(record ? 'success' : 'error');
       },
+      ready: () => setReady(true),
     }),
     [bank, checkQuests, store, setPhase],
   );
 
-  return { session, events, start, score, lives, weapon, combo, coins, newRecord, rank, questToast };
+  return { session, ready, events, start, score, lives, weapon, combo, coins, newRecord, rank, questToast };
 }

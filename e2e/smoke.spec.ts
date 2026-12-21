@@ -17,6 +17,24 @@ test('меню → игра → пауза → меню без ошибок', as
   expect(errors).toEqual([]);
 });
 
+test('пока грузится сцена, «Взлететь» неактивна', async ({ page }) => {
+  // Сцена с Pixi — отдельный модуль (GameStage.tsx): придерживаем его, пока не проверим меню
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/src\/game\/GameStage\.tsx/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  await page.route(/telegram\.org|fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.goto('/');
+
+  const loading = page.getByRole('button', { name: 'Загрузка…' });
+  await expect(loading).toBeDisabled();
+  release();
+  await page.getByRole('button', { name: 'Взлететь' }).click();
+  await page.waitForFunction(() => window.__world?.snapshot().alive);
+});
+
 test('самолёт летит за пальцем', async ({ page }) => {
   await startGame(page);
   const before = (await snapshot(page)).player;
