@@ -18,6 +18,7 @@ import {
   type WeaponKind,
 } from './balance';
 import type { WorldDebug } from './debug';
+import { seededRng, type Rng } from './random';
 import { isNewYear } from './season';
 import type { Textures } from './textures';
 import { WEAPON_LOOK } from './weaponLook';
@@ -26,7 +27,7 @@ import { collide, type Battle, type HitCause, type Killer } from './world/collis
 import { Effects } from './world/Effects';
 import { bossAttack, Enemies, type Enemy } from './world/Enemies';
 import { Field } from './world/Field';
-import { Pickups } from './world/Pickups';
+import { Pickups, randomCapsule } from './world/Pickups';
 import { Player } from './world/Player';
 import { Projectiles } from './world/Projectiles';
 import { Snow } from './world/Snow';
@@ -62,6 +63,8 @@ export interface Loadout {
   upgrades: Upgrades;
   skin: SkinName;
   weapon: WeaponKind;
+  /** Испытание дня: зерно случайностей — у всех с одним зерном одни и те же волны и выпадения. Нет — обычная партия. */
+  seed?: number;
 }
 
 export interface WorldEvents {
@@ -132,6 +135,8 @@ const POWER_UP_LABEL: Partial<Record<PowerUpKind, string>> = {
   gift: 'ПОДАРОК',
 };
 const POPUP_BONUS_COLOR = 0xffffff;
+/** Второй поток случайностей испытания дня (выпадения) — от того же зерна, но со своей «солью». */
+const DROP_SEED_SALT = 0x9e3779b9;
 /** Искры от попадания по врагу — цвета оружия: сколько и как быстро разлетаются. Ракета ещё и хлопает. */
 const HIT_SPARKS: Record<WeaponKind, { count: number; speed: number }> = {
   gun: { count: 4, speed: 120 },
@@ -174,6 +179,9 @@ export class World {
   private snow: Snow;
   /** Новогодние праздники: снег и подарки. По дате при создании мира, e2e меняют через setFestive. */
   private festive = isNewYear(new Date());
+  /** Случайности выпадения монет и бонусов; в испытании дня — с зерном. */
+  private dropRng: Rng = Math.random;
+  private seed: number | null = null;
   private starsPlaced = false;
 
   private score = 0;
@@ -267,8 +275,15 @@ export class World {
   }
 
   /** Новая игра с улучшениями, скином и оружием из ангара. */
-  reset({ upgrades, skin, weapon }: Loadout = { upgrades: NO_UPGRADES, skin: DEFAULT_SKIN, weapon: DEFAULT_WEAPON }) {
+  reset({ upgrades, skin, weapon, seed }: Loadout = { upgrades: NO_UPGRADES, skin: DEFAULT_SKIN, weapon: DEFAULT_WEAPON }) {
     this.clear();
+    // Испытание дня: волны с появлением врагов и выпадения — два независимых потока от одного зерна,
+    // чтобы удача с бонусами не сдвигала состав волн
+    this.seed = seed ?? null;
+    const waveRng = seed === undefined ? Math.random : seededRng(seed);
+    this.waves.rng = waveRng;
+    this.enemies.rng = waveRng;
+    this.dropRng = seed === undefined ? Math.random : seededRng(seed ^ DROP_SEED_SALT);
     this.upgrades = upgrades;
     this.skin = skin;
     this.startWeapon = weapon;
@@ -445,12 +460,12 @@ export class World {
         const a = (k / COINS.boss) * Math.PI * 2;
         this.pickups.spawnCoin(x, y, Math.cos(a) * COINS.scatter, Math.sin(a) * COINS.scatter);
       }
-      this.pickups.spawnPowerUp(x, y, bossDrop(this.player.lives, Math.random()));
+      this.pickups.spawnPowerUp(x, y, bossDrop(this.player.lives, this.dropRng()), randomCapsule(this.dropRng));
       return;
     }
-    if (Math.random() < COINS.dropChance) this.pickups.spawnCoin(x, y);
-    const drop = rollDrop(Math.random(), this.festive);
-    if (drop) this.pickups.spawnPowerUp(x, y, drop);
+    if (this.dropRng() < COINS.dropChance) this.pickups.spawnCoin(x, y);
+    const drop = rollDrop(this.dropRng(), this.festive);
+    if (drop) this.pickups.spawnPowerUp(x, y, drop, randomCapsule(this.dropRng));
   }
 
   // ───────────── бонусы и монеты ─────────────
@@ -558,6 +573,8 @@ export class World {
         playerBulletPositions: this.shots.bullets.map((b) => pos(b.s)),
         beam: this.shots.beam && { ...this.shots.beam },
         festive: this.festive,
+        seed: this.seed,
+        wavePlan: [...this.waves.plan],
         snowflakes: this.snow.count,
       }),
       setFestive: (on) => {

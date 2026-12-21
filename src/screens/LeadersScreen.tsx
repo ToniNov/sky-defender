@@ -1,30 +1,71 @@
 import { useState } from 'react';
 import type { LeaderEntry } from '../api';
-import type { BoardState } from '../hooks/useSocial';
+import type { BoardState, DailyBoardState } from '../hooks/useSocial';
 import { Screen } from '../ui/Screen';
 
-export function LeadersScreen({ board, onInvite, onClose }: { board: BoardState; onInvite: () => void; onClose: () => void }) {
-  const [tab, setTab] = useState<'all' | 'friends'>('all');
+const LOADING = 'Загрузка…';
+const UNAVAILABLE = 'Таблица сейчас недоступна. Попробуй позже.';
+const EMPTY = 'Пока здесь никого нет — стань первым!';
+const DAILY_EMPTY = 'Сегодня испытание ещё никто не прошёл — стань первым!';
+const DAILY_HINT = 'Испытание дня: у всех одни и те же волны, без улучшений ангара. Таблица обновляется в 03:00 по Москве.';
+
+type Tab = 'all' | 'today' | 'friends';
+
+export function LeadersScreen({
+  board,
+  daily,
+  onInvite,
+  onClose,
+}: {
+  board: BoardState;
+  /** Таблица испытания дня. */
+  daily: DailyBoardState;
+  onInvite: () => void;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>('all');
   const loaded = board !== 'loading' && board !== null ? board : null;
   // друзей видно только в Telegram: вне него сервер не знает, кто ты
   const friends = loaded?.friends ?? null;
+  const dailyLoaded = daily !== 'loading' && daily !== null ? daily : null;
   return (
     <Screen>
       <h2 className="title small">Лидеры</h2>
-      {friends && (
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>
-            Все
-          </button>
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>
+          Все
+        </button>
+        <button role="tab" aria-selected={tab === 'today'} onClick={() => setTab('today')}>
+          Сегодня
+        </button>
+        {friends && (
           <button role="tab" aria-selected={tab === 'friends'} onClick={() => setTab('friends')}>
             Друзья
           </button>
-        </div>
-      )}
-      {board === 'loading' ? (
-        <p className="subtitle">Загрузка…</p>
+        )}
+      </div>
+      {tab === 'today' ? (
+        <>
+          <p className="best">{DAILY_HINT}</p>
+          {daily === 'loading' ? (
+            <p className="subtitle">{LOADING}</p>
+          ) : daily === null ? (
+            <p className="subtitle">{UNAVAILABLE}</p>
+          ) : daily.top.length === 0 ? (
+            <p className="subtitle">{DAILY_EMPTY}</p>
+          ) : (
+            <LeaderList entries={daily.top} />
+          )}
+          {dailyLoaded?.me && (
+            <p className="record">
+              Твоё место сегодня: {dailyLoaded.me.rank} · {dailyLoaded.me.score}
+            </p>
+          )}
+        </>
+      ) : board === 'loading' ? (
+        <p className="subtitle">{LOADING}</p>
       ) : board === null ? (
-        <p className="subtitle">Таблица сейчас недоступна. Попробуй позже.</p>
+        <p className="subtitle">{UNAVAILABLE}</p>
       ) : tab === 'friends' && friends ? (
         <>
           {friends.length > 0 && <LeaderList entries={friends} />}
@@ -38,7 +79,7 @@ export function LeadersScreen({ board, onInvite, onClose }: { board: BoardState;
           )}
         </>
       ) : board.top.length === 0 ? (
-        <p className="subtitle">Пока здесь никого нет — стань первым!</p>
+        <p className="subtitle">{EMPTY}</p>
       ) : (
         <LeaderList entries={board.top} />
       )}

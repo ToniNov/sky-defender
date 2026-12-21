@@ -30,7 +30,25 @@ export interface Leaderboard {
   friends: FriendEntry[] | null;
 }
 
+/** Таблица испытания дня: сегодняшний день (UTC) и топ; me — своё место, если уже играл сегодня. */
+export interface DailyBoard {
+  day: string;
+  top: LeaderEntry[];
+  me: { rank: number; score: number } | null;
+}
+
+/** Ответ на отправку очков: рекорд и место; daily — лучший результат и место в испытании дня (только для его партий). */
+export interface SubmitResult {
+  best: number;
+  rank: number;
+  daily: { best: number; rank: number } | null;
+}
+
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const rankOf = (v: unknown) => {
+  const r = v as { rank?: unknown; score?: unknown } | null | undefined;
+  return r && isInt(r.rank) && isInt(r.score) ? { rank: r.rank, score: r.score } : null;
+};
 
 const isEntry = (e: unknown): e is LeaderEntry =>
   typeof e === 'object' && e !== null && typeof (e as LeaderEntry).name === 'string' && isInt((e as LeaderEntry).score);
@@ -48,11 +66,25 @@ export function parseLeaderboard(data: unknown): Leaderboard | null {
   return { top: top.filter(isEntry), me: okMe, friends: okFriends };
 }
 
-/** Проверить ответ /api/score; null — ответ не той формы. */
-export function parseSubmit(data: unknown): { best: number; rank: number } | null {
+/** Проверить ответ /api/score; null — ответ не той формы. Старый сервер без daily — daily: null. */
+export function parseSubmit(data: unknown): SubmitResult | null {
   if (typeof data !== 'object' || data === null) return null;
-  const { best, rank } = data as { best?: unknown; rank?: unknown };
-  return isInt(best) && isInt(rank) ? { best, rank } : null;
+  const { best, rank, daily } = data as { best?: unknown; rank?: unknown; daily?: unknown };
+  if (!isInt(best) || !isInt(rank)) return null;
+  const d = daily as { best?: unknown; rank?: unknown } | null | undefined;
+  return { best, rank, daily: d && isInt(d.best) && isInt(d.rank) ? { best: d.best, rank: d.rank } : null };
+}
+
+/** Проверить ответ /api/daily; null — ответ не той формы. */
+export function parseDailyBoard(data: unknown): DailyBoard | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { day, top, me } = data as { day?: unknown; top?: unknown; me?: unknown };
+  if (typeof day !== 'string' || !Array.isArray(top)) return null;
+  return { day, top: top.filter(isEntry), me: rankOf(me) };
+}
+
+export async function fetchDailyBoard(): Promise<DailyBoard | null> {
+  return parseDailyBoard(await request('/api/daily'));
 }
 
 async function request(path: string, init: RequestInit = {}): Promise<unknown> {
@@ -168,14 +200,18 @@ function inOrder<T>(task: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Партия началась: сервер засекает время, чтобы потом проверить, можно ли набрать столько очков. */
-export function startRun(): Promise<unknown> {
+/**
+ * Партия началась: сервер засекает время, чтобы потом проверить, можно ли набрать столько очков.
+ * daily — испытание дня: результат пойдёт ещё и в таблицу дня.
+ */
+export function startRun(daily = false): Promise<unknown> {
   if (!canSubmit) return Promise.resolve(null);
-  return inOrder(() => request('/api/run', { method: 'POST' }));
+  const body = JSON.stringify({ daily });
+  return inOrder(() => request('/api/run', { method: 'POST', body, headers: { 'Content-Type': 'application/json' } }));
 }
 
 /** Отправить очки партии. Сервер примет их один раз и только если их можно набрать за время с startRun. */
-export function submitScore(score: number): Promise<{ best: number; rank: number } | null> {
+export function submitScore(score: number): Promise<SubmitResult | null> {
   if (!canSubmit) return Promise.resolve(null);
   const body = JSON.stringify({ score });
   return inOrder(async () =>

@@ -1,6 +1,7 @@
 import { Graphics, Sprite, type Container } from 'pixi.js';
 import { sfx } from '../../audio';
 import { ENEMY, ENEMY_FIRST_SHOT, type EnemyKind } from '../balance';
+import type { Rng } from '../random';
 import type { Textures } from '../textures';
 import type { Field } from './Field';
 import type { Player } from './Player';
@@ -46,6 +47,8 @@ export const bossAttack = (e: Enemy) => bossAttackAt(e.phase);
 /** Враги: появление, движение каждого вида, стрельба, атаки босса. Что бывает при их гибели — решает World. */
 export class Enemies {
   readonly list: Enemy[] = [];
+  /** Случайности при появлении врага (место, скорость); в испытании дня — генератор с зерном, общий с Waves. В полёте — Math.random. */
+  rng: Rng = Math.random;
 
   private tx: Textures;
   private layer: Container;
@@ -80,8 +83,9 @@ export class Enemies {
     const { mother, saucer } = ENEMY;
     const { w, h, elapsed } = this.field;
     const hp = kind === 'mother' ? bossHp(elapsed) : cfg.hp;
-    const amp = kind === 'saucer' ? rand(saucer.amp[0], Math.min(saucer.amp[1], w / 4)) : 0;
-    let ex = x ?? rand(cfg.r + 10, w - cfg.r - 10);
+    const rng = this.rng;
+    const amp = kind === 'saucer' ? rand(saucer.amp[0], Math.min(saucer.amp[1], w / 4), rng) : 0;
+    let ex = x ?? rand(cfg.r + 10, w - cfg.r - 10, rng);
     if (kind === 'saucer') ex = clamp(ex, cfg.r + amp, w - cfg.r - amp);
 
     const s = new Sprite(this.tx[kind]);
@@ -96,15 +100,15 @@ export class Enemies {
       maxHp: hp,
       r: cfg.r,
       vx: 0,
-      vy: kind === 'mother' ? mother.speed : randIn(ENEMY[kind].speed) * difficulty(elapsed),
+      vy: kind === 'mother' ? mother.speed : randIn(ENEMY[kind].speed, rng) * difficulty(elapsed),
       baseX: ex,
       amp,
-      t: rand(0, 6),
-      fireCd: kind === 'mother' ? mother.firstShot : randIn(ENEMY_FIRST_SHOT),
+      t: rand(0, 6, rng),
+      fireCd: kind === 'mother' ? mother.firstShot : randIn(ENEMY_FIRST_SHOT, rng),
       flash: 0,
       phase: 0,
       timer: 0,
-      stopY: kind === 'kamikaze' ? randIn(ENEMY.kamikaze.stopAt) * h : 0,
+      stopY: kind === 'kamikaze' ? randIn(ENEMY.kamikaze.stopAt, rng) * h : 0,
       shots: 0,
       inFormation: false,
       flawless: true,

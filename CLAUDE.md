@@ -49,6 +49,7 @@ src/
   progress.ts      сохранение прогресса (рекорд, монеты, улучшения, скины, задания): JSON с версией и миграциями
   quests.ts        задания: статистика партии, зачисление прогресса, выдача следующего — чистые функции
   daily.ts         ежедневная награда: серия дней — чистые функции
+  challenge.ts     испытание дня: день по UTC, одинаковое снаряжение и зерно — чистые функции
   analytics.ts     аналитика: запуск игры и итог партии (очки, волна, время, чем сбит) → api.ts; игрок — анонимный id устройства
   errors.ts        сбор ошибок: window.onerror/unhandledrejection → api.ts (раз за сессию, не больше 5); ErrorBoundary.tsx — экран «Что-то пошло не так»
   *.test.ts        тесты логики Vitest рядом с модулем
@@ -69,6 +70,7 @@ src/
       Field.ts       общее состояние поля: размеры, время партии, жив ли игрок
       pool.ts        SpritePool, removeAt, releaseAt
     balance.ts     числа баланса: скорости, HP, очки, интервалы, шансы, темп волн
+    random.ts      случайности с зерном (испытание дня): seededRng, seedOf
     season.ts      сезонные события без Pixi: идут ли новогодние праздники, какие праздничные скины видны + тест
     waves.ts       состав волн: какие построения бывают, с какой волны, как часто; план волны
     textures.ts    векторная графика (Graphics), запекается в текстуры при старте
@@ -79,13 +81,14 @@ src/
     debug.ts       типы отладочного API `window.__world` для e2e-тестов (только dev)
 e2e/               тесты Playwright: helpers.ts + spec-файлы по темам
 worker/            API на Cloudflare Workers (свой tsconfig.worker.json, типы Workers); настройка — worker/README.md
-  src/index.ts       маршруты: /api/health, /api/leaderboard, /api/score; CORS
+  src/index.ts       маршруты: /api/health, /api/leaderboard, /api/daily, /api/run, /api/score и др.; CORS
   src/initData.ts    проверка подписи Telegram initData — чистые функции + тест
   src/players.ts     имя для таблицы, проверка присланных очков + тест
   src/share.ts       сообщение «Поделиться результатом» для Bot API savePreparedInlineMessage + тест
   src/referrals.ts   ссылка-приглашение и разбор start_param (ref_<id>) + тест
   src/events.ts      события аналитики из игры: проверка присланного + тест
   src/errors.ts      отчёты об ошибках из игры: разбор, отпечаток для склейки повторов + тест
+  src/daily.ts       испытание дня: день по UTC, срок хранения таблиц + тест
   migrations/        SQL-миграции D1 (новая схема — новый файл 000N_*.sql)
   wrangler.toml      конфиг воркера: база D1, ALLOWED_ORIGINS
 ROADMAP.md         план развития по версиям — задачи брать отсюда

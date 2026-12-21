@@ -1,5 +1,6 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { apiEnabled, canSubmit } from './api';
+import { challengeLoadout } from './challenge';
 import type { Phase } from './game/Game';
 import type { Overlay } from './hooks/types';
 import { useAppShell } from './hooks/useAppShell';
@@ -48,25 +49,32 @@ export default function App() {
   const { start: beginRun } = run;
   const { resetShare } = social;
   const { begin: beginTutorial } = tutorial;
-  const start = useCallback(() => {
-    beginRun();
+  /** challenge — испытание дня; «Ещё раз» на экране итогов повторяет тот же режим. */
+  const start = useCallback((challenge = false) => {
+    beginRun(challenge);
     resetShare();
     beginTutorial();
     setPhase('playing');
   }, [beginRun, resetShare, beginTutorial]);
 
   const inGame = phase === 'playing' || phase === 'paused';
+  // В испытании дня — одинаковое для всех снаряжение (без улучшений ангара), скин свой
+  const loadout = useMemo(
+    () => (run.daily ? challengeLoadout(save.loadout.skin, run.daily) : save.loadout),
+    [run.daily, save.loadout],
+  );
 
   return (
     <div className="app">
       <Suspense fallback={null}>
-        <GameStage phase={phase} session={run.session} events={run.events} loadout={save.loadout} />
+        <GameStage phase={phase} session={run.session} events={run.events} loadout={loadout} />
       </Suspense>
 
       {inGame && (
         <Hud
           score={run.score}
           combo={run.combo}
+          challenge={run.daily !== null}
           weapon={run.weapon}
           coins={run.coins}
           lives={run.lives}
@@ -90,7 +98,8 @@ export default function App() {
           coins={progress.coins}
           ready={run.ready}
           festive={shell.festive}
-          onStart={start}
+          onStart={() => start()}
+          onChallenge={() => start(true)}
           onOpen={setOverlay}
         />
       )}
@@ -122,7 +131,7 @@ export default function App() {
 
       {overlay === 'quests' && <QuestsScreen quests={progress.quests.active} onClaim={save.claimQuest} onClose={close} />}
 
-      {overlay === 'leaders' && <LeadersScreen board={social.board} onInvite={() => setOverlay('friends')} onClose={close} />}
+      {overlay === 'leaders' && <LeadersScreen board={social.board} daily={social.dailyBoard} onInvite={() => setOverlay('friends')} onClose={close} />}
 
       {overlay === 'friends' && (
         <FriendsScreen
@@ -162,11 +171,13 @@ export default function App() {
           newRecord={run.newRecord}
           best={progress.best}
           rank={run.rank}
+          daily={run.daily !== null}
+          dailyRank={run.dailyRank}
           runCoins={run.coins}
           coins={progress.coins}
           share={canShare ? social.share : null}
           onShare={() => social.shareScore(run.score)}
-          onRestart={start}
+          onRestart={() => start(run.daily !== null)}
           onMenu={() => setPhase('menu')}
         />
       )}

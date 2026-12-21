@@ -30,8 +30,8 @@ test('таблица лидеров из ответа сервера', async ({ 
   await expect(rows.first()).toContainText('Мария');
   await expect(rows.first()).toContainText('900');
   await expect(page.getByText('Твоё место: 2 · 500')).toBeVisible();
-  // вне Telegram друзей не узнать — вкладок нет
-  await expect(page.getByRole('tab')).toHaveCount(0);
+  // вне Telegram друзей не узнать — только «Все» и «Сегодня»
+  await expect(page.getByRole('tab')).toHaveText(['Все', 'Сегодня']);
   await page.getByRole('button', { name: 'Готово' }).click();
   await expect(page.getByRole('button', { name: 'Взлететь' })).toBeVisible();
 });
@@ -69,7 +69,7 @@ test('в Telegram партия засекается на сервере, её о
   await expect(page.getByText('Место в таблице лидеров: 7')).toBeVisible();
   // сначала старт партии, потом её очки — не рекорд из сохранения: его сервер проверить не может
   expect(sent).toEqual([
-    { path: '/api/run', auth: `tma ${initData}`, body: null },
+    { path: '/api/run', auth: `tma ${initData}`, body: { daily: false } },
     { path: '/api/score', auth: `tma ${initData}`, body: { score: 0 } },
   ]);
 });

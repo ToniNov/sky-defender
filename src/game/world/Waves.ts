@@ -1,5 +1,6 @@
 import { Text } from 'pixi.js';
 import { BOSS, ENEMY, WAVES } from '../balance';
+import type { Rng } from '../random';
 import { BOSS_ESCORTS, planWave, type FormationName } from '../waves';
 import type { Effects } from './Effects';
 import type { Enemies } from './Enemies';
@@ -19,6 +20,8 @@ export class Waves {
   readonly warnText: Text;
   wave = 0;
 
+  /** Источник случайностей волн; в испытании дня World ставит генератор с зерном (общий с Enemies). */
+  rng: Rng = Math.random;
   private queue: FormationName[] = []; // построения, которые ещё не вылетели
   private timer = 0; // до следующего построения (или конец ожидания пустого поля)
   private banner = 0; // сколько ещё показывать «ВОЛНА N»
@@ -62,9 +65,14 @@ export class Waves {
     this.warnText.visible = false;
   }
 
+  /** Построения, которые ещё не вылетели в этой волне (для e2e: план волны). */
+  get plan(): readonly FormationName[] {
+    return this.queue;
+  }
+
   start(n: number) {
     this.wave = n;
-    this.queue = planWave(n);
+    this.queue = planWave(n, this.rng);
     this.timer = WAVES.introTime;
     this.banner = WAVES.introTime;
     this.waveText.text = `ВОЛНА ${n}`;
@@ -78,7 +86,7 @@ export class Waves {
       if (this.timer > 0) return;
       this.spawnFormation(this.queue.shift()!);
       this.timer = this.queue.length
-        ? Math.max(WAVES.minGap, WAVES.gap - (this.wave - 1) * WAVES.gapDecay) * randIn(WAVES.jitter)
+        ? Math.max(WAVES.minGap, WAVES.gap - (this.wave - 1) * WAVES.gapDecay) * randIn(WAVES.jitter, this.rng)
         : WAVES.maxClearWait;
       return;
     }
@@ -87,7 +95,7 @@ export class Waves {
     if (bossOnField || this.bossWarn > 0) {
       // волна босса кончается только с его смертью, а пока подлетает сопровождение
       if (bossOnField && this.timer <= 0) {
-        this.spawnFormation(BOSS_ESCORTS[Math.floor(Math.random() * BOSS_ESCORTS.length)]);
+        this.spawnFormation(BOSS_ESCORTS[Math.floor(this.rng() * BOSS_ESCORTS.length)]);
         this.timer = WAVES.bossEscortInterval;
       }
       return;
@@ -139,7 +147,8 @@ export class Waves {
     const { w, elapsed } = this.field;
     const enemies = this.enemies;
     // разведчики в построении летят с общей скоростью, иначе строй рассыпается сразу
-    const scoutVy = randIn(ENEMY.scout.speed) * difficulty(elapsed);
+    const rng = this.rng;
+    const scoutVy = randIn(ENEMY.scout.speed, rng) * difficulty(elapsed);
     const scout = (x: number, yOffset = 0) => {
       const e = enemies.spawn('scout', x, yOffset);
       e.vy = scoutVy;
@@ -157,7 +166,7 @@ export class Waves {
         for (let i = 0; i < 5; i++) scout((w * (i + 1)) / 6);
         break;
       case 'wedge': {
-        const x = rand(90, w - 90);
+        const x = rand(90, w - 90, rng);
         scout(x);
         for (const side of [-1, 1]) {
           scout(x + side * 32, 34);
@@ -168,7 +177,7 @@ export class Waves {
       case 'snake': {
         // все с одной скоростью и по одной кривой — получается змейка
         const amp = Math.min(ENEMY.scout.snakeAmp, w / 4);
-        const x = rand(amp + 20, w - amp - 20);
+        const x = rand(amp + 20, w - amp - 20, rng);
         for (let i = 0; i < 6; i++) {
           const e = scout(x, i * 44);
           e.baseX = x;
@@ -188,7 +197,7 @@ export class Waves {
         for (let i = 0; i < 3; i++) enemies.spawn('kamikaze', (w * (i + 1)) / 4, i * 30);
         break;
       case 'shielderGuard': {
-        const x = rand(80, w - 80);
+        const x = rand(80, w - 80, rng);
         enemies.spawn('shielder', x);
         scout(clamp(x - 50, 20, w - 20), 30);
         scout(clamp(x + 50, 20, w - 20), 30);
