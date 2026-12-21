@@ -7,6 +7,7 @@ import { Screen } from '../ui/Screen';
 
 const START = 'Взлететь';
 const LOADING = 'Загрузка…';
+const NEW_YEAR = '🎄 С Новым годом! Загляни в ангар';
 
 export function MenuScreen({
   skin,
@@ -18,6 +19,7 @@ export function MenuScreen({
   best,
   coins,
   ready,
+  festive,
   onStart,
   onOpen,
 }: {
@@ -34,6 +36,8 @@ export function MenuScreen({
   coins: number;
   /** Сцена с Pixi загружена; пока нет — вместо «Взлететь» неактивная «Загрузка…». */
   ready: boolean;
+  /** Новогодние праздники — поздравление в меню. */
+  festive: boolean;
   onStart: () => void;
   onOpen: (overlay: Overlay) => void;
 }) {
@@ -48,6 +52,7 @@ export function MenuScreen({
         <div className="logo" aria-hidden>
           <img src={skinImage(skin)} width={72} height={72} alt="" />
         </div>
+        {festive && <p className="festive">{NEW_YEAR}</p>}
         <h1 className="title">
           Небесный
           <br />

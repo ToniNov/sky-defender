@@ -52,12 +52,18 @@ export interface DebugSnapshot {
   playerBulletPositions: { x: number; y: number }[];
   /** Луч лазера: середина x, полуширина half, от bottom (нос самолёта) вверх до top. null — выключен. */
   beam: { x: number; half: number; top: number; bottom: number } | null;
+  /** Идут ли новогодние праздники: снег и подарки. */
+  festive: boolean;
+  /** Снежинок на фоне (0 — снега нет). */
+  snowflakes: number;
 }
 
 export interface WorldDebug {
   snapshot(): DebugSnapshot;
   /** Включить или выключить случайное появление врагов. */
   setAutoSpawn(on: boolean): void;
+  /** Включить или выключить новогодние праздники (снег, подарки) независимо от даты. */
+  setFestive(on: boolean): void;
   /** Сразу начать волну n (и включить спавн). */
   startWave(n: number): void;
   /** Выпустить одно построение из waves.ts. */

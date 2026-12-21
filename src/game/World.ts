@@ -5,6 +5,7 @@ import {
   DEFAULT_SKIN,
   DEFAULT_WEAPON,
   ENEMY,
+  NEW_YEAR,
   NO_UPGRADES,
   PLAYER,
   POWER_UP,
@@ -17,6 +18,7 @@ import {
   type WeaponKind,
 } from './balance';
 import type { WorldDebug } from './debug';
+import { isNewYear } from './season';
 import type { Textures } from './textures';
 import { WEAPON_LOOK } from './weaponLook';
 import { FORMATIONS, type FormationName } from './waves';
@@ -27,6 +29,7 @@ import { Field } from './world/Field';
 import { Pickups } from './world/Pickups';
 import { Player } from './world/Player';
 import { Projectiles } from './world/Projectiles';
+import { Snow } from './world/Snow';
 import {
   addLife,
   bossDrop,
@@ -119,12 +122,14 @@ const POWER_UP_COLOR: Record<Exclude<PowerUpKind, 'weapon'>, number> = {
   shield: 0x5fd4ff,
   magnet: 0xff6b6b,
   bomb: 0xff9f1c,
+  gift: 0xe8344e,
 };
 /** Подпись при подборе: для оружия (если сменился вид — его название) и жизни хватает HUD, остальные стоит назвать. */
 const POWER_UP_LABEL: Partial<Record<PowerUpKind, string>> = {
   shield: 'ЩИТ',
   magnet: 'МАГНИТ',
   bomb: 'БОМБА',
+  gift: 'ПОДАРОК',
 };
 const POPUP_BONUS_COLOR = 0xffffff;
 /** Искры от попадания по врагу — цвета оружия: сколько и как быстро разлетаются. Ракета ещё и хлопает. */
@@ -166,6 +171,9 @@ export class World {
   private battle: Battle;
 
   private stars: Star[] = [];
+  private snow: Snow;
+  /** Новогодние праздники: снег и подарки. По дате при создании мира, e2e меняют через setFestive. */
+  private festive = isNewYear(new Date());
   private starsPlaced = false;
 
   private score = 0;
@@ -198,6 +206,8 @@ export class World {
     this.shots = new Projectiles(textures, this.bulletLayer, this.fxLayer, field, this.player, this.fx);
     this.enemies = new Enemies(textures, this.enemyLayer, this.fxLayer, field, this.player, this.shots);
     this.pickups = new Pickups(textures, this.itemLayer, field, this.player);
+    this.snow = new Snow(textures.snowflake, this.starLayer);
+    this.snow.setOn(this.festive);
     this.waves = new Waves(field, this.enemies, this.fx, (n) => this.ev.wave(n));
     // надписи и вспышка — поверх всех слоёв
     this.root.addChild(this.waves.warnText, this.waves.waveText, this.fx.overlay);
@@ -240,6 +250,7 @@ export class World {
       for (const st of this.stars) st.s.position.set(Math.random() * w, Math.random() * h);
       this.starsPlaced = true;
     }
+    this.snow.resize(w, h);
     if (this.field.alive) this.player.clampToField();
   }
 
@@ -289,6 +300,7 @@ export class World {
     const dt = Math.min(dtMs, 50) / 1000;
 
     this.updateStars(dt, mode === 'run' ? 1 : 0.6);
+    this.snow.update(dt, mode === 'run' ? 1 : 0.6);
     if (mode === 'idle') return;
 
     this.field.elapsed += dt;
@@ -437,7 +449,7 @@ export class World {
       return;
     }
     if (Math.random() < COINS.dropChance) this.pickups.spawnCoin(x, y);
-    const drop = rollDrop(Math.random());
+    const drop = rollDrop(Math.random(), this.festive);
     if (drop) this.pickups.spawnPowerUp(x, y, drop);
   }
 
@@ -470,6 +482,11 @@ export class World {
       p.setShield(true);
     } else if (kind === 'magnet') {
       p.setMagnet(p.magnetTime);
+    } else if (kind === 'gift') {
+      this.coinCount += NEW_YEAR.giftCoins;
+      this.ev.coins(this.coinCount);
+      sfx.coin();
+      this.fx.popup(x, y + 6, `МОНЕТЫ +${NEW_YEAR.giftCoins}`, COIN_COLOR);
     } else {
       this.detonateBomb();
     }
@@ -540,7 +557,13 @@ export class World {
         playerBullets: this.shots.bullets.length,
         playerBulletPositions: this.shots.bullets.map((b) => pos(b.s)),
         beam: this.shots.beam && { ...this.shots.beam },
+        festive: this.festive,
+        snowflakes: this.snow.count,
       }),
+      setFestive: (on) => {
+        this.festive = on;
+        this.snow.setOn(on);
+      },
       setAutoSpawn: (on) => {
         this.autoSpawn = on;
       },

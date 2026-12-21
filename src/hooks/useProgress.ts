@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { dailyReward, dailyState, dayKey } from '../daily';
 import { SKINS, UPGRADES, WEAPON_COST, type SkinName, type UpgradeName, type WeaponKind } from '../game/balance';
+import { skinOnSale } from '../game/season';
 import type { Loadout } from '../game/World';
 import { loadCloudProgress, loadLocalProgress, mergeProgress, saveProgress, type Progress } from '../progress';
 import { claimQuest as claimQuestIn, questComplete } from '../quests';
@@ -9,7 +10,7 @@ import { rewardFeedback } from './feedback';
 import type { ProgressStore } from './types';
 
 /** Сохранение: рекорд, монеты, ангар, скины, оружие, задания, награда дня. Сразу с устройства, потом сливается с облаком. */
-export function useProgress() {
+export function useProgress(festive: boolean) {
   const [progress, setProgress] = useState<Progress>(loadLocalProgress);
   const [cloudReady, setCloudReady] = useState(false); // пока облако не ответило, награду дня не даём — вдруг уже забрал на другом устройстве
   const ref = useRef(progress);
@@ -53,11 +54,11 @@ export function useProgress() {
         return;
       }
       const cost = SKINS[skin].cost;
-      if (cost > coins) return;
+      if (!skinOnSale(skin, festive) || cost > coins) return; // праздничный — только в праздники
       commit({ coins: coins - cost, skins: { owned: [...skins.owned, skin], selected: skin } });
       haptic.notify('success');
     },
-    [commit],
+    [commit, festive],
   );
 
   /** Купить вид оружия (и сразу сделать стартовым) или выбрать уже купленный. */

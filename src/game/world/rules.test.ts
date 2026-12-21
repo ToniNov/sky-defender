@@ -194,12 +194,22 @@ describe('бонусы', () => {
     expect(rollDrop(0.999)).toBeNull(); // чаще всего не выпадает ничего
   });
 
-  it('шансы выпадения похожи на заявленные', () => {
+  it('шансы выпадения похожи на заявленные; подарок — только в праздники', () => {
     const total = Object.values(POWER_UP.drops).reduce((a, b) => a + b, 0);
-    let dropped = 0;
     const n = 10_000;
-    for (let i = 0; i < n; i++) if (rollDrop((i + 0.5) / n)) dropped++;
-    expect(dropped / n).toBeCloseTo(total, 3);
+    const share = (festive: boolean) => {
+      const got = { any: 0, gift: 0 };
+      for (let i = 0; i < n; i++) {
+        const d = rollDrop((i + 0.5) / n, festive);
+        if (d) got.any++;
+        if (d === 'gift') got.gift++;
+      }
+      return { any: got.any / n, gift: got.gift / n };
+    };
+    expect(share(true).any).toBeCloseTo(total, 3);
+    expect(share(true).gift).toBeCloseTo(POWER_UP.drops.gift, 3);
+    expect(share(false).any).toBeCloseTo(total - POWER_UP.drops.gift, 3);
+    expect(share(false).gift).toBe(0);
   });
 
   it('с босса — жизнь, если есть куда и повезло, иначе капсула оружия', () => {

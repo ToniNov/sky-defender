@@ -106,6 +106,24 @@ const SHAPES: Record<SkinName, string> = {
   <circle cx="32" cy="33" r="1.6" fill="#c08a5a"/>
   <ellipse cx="32" cy="6" rx="13" ry="2" fill="#c9d1e0" fill-opacity="0.75"/>
   <circle cx="32" cy="7" r="2.6" fill="#6b6f7a"/>`,
+
+  // Праздничный: красно-белая Классика с зелёной полосой и снежинками на крыльях
+  frost:
+    classic({
+      wing: '#d7263d',
+      wingLight: '#ff5a6e',
+      tips: '#ffffff',
+      tail: '#a51d2d',
+      body: '#ffffff',
+      stripe: '#2bb673',
+      canopy: '#1b2b48',
+    }) +
+    `
+  <circle cx="13" cy="41" r="1.6" fill="#ffffff"/>
+  <circle cx="20" cy="37" r="1.2" fill="#ffffff"/>
+  <circle cx="51" cy="41" r="1.6" fill="#ffffff"/>
+  <circle cx="44" cy="37" r="1.2" fill="#ffffff"/>
+  <circle cx="32" cy="50" r="2.4" fill="#ffd23f"/>`,
 };
 
 /** Полный SVG скина. */
