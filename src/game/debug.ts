@@ -56,6 +56,8 @@ export interface DebugSnapshot {
   festive: boolean;
   /** Зерно испытания дня; null — обычная партия. */
   seed: number | null;
+  /** Построения текущей волны, которые ещё не вылетели. */
+  wavePlan: string[];
   /** Снежинок на фоне (0 — снега нет). */
   snowflakes: number;
 }

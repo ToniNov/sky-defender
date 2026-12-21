@@ -65,6 +65,11 @@ export class Waves {
     this.warnText.visible = false;
   }
 
+  /** Построения, которые ещё не вылетели в этой волне (для e2e: план волны). */
+  get plan(): readonly FormationName[] {
+    return this.queue;
+  }
+
   start(n: number) {
     this.wave = n;
     this.queue = planWave(n, this.rng);

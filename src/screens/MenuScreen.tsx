@@ -7,6 +7,7 @@ import { Screen } from '../ui/Screen';
 
 const START = 'Взлететь';
 const LOADING = 'Загрузка…';
+const CHALLENGE = '🏆 Испытание дня';
 const NEW_YEAR = '🎄 С Новым годом! Загляни в ангар';
 
 export function MenuScreen({
@@ -21,6 +22,7 @@ export function MenuScreen({
   ready,
   festive,
   onStart,
+  onChallenge,
   onOpen,
 }: {
   skin: SkinName;
@@ -39,6 +41,8 @@ export function MenuScreen({
   /** Новогодние праздники — поздравление в меню. */
   festive: boolean;
   onStart: () => void;
+  /** Испытание дня: одинаковые для всех волны, своя таблица за сегодня. */
+  onChallenge: () => void;
   onOpen: (overlay: Overlay) => void;
 }) {
   return (
@@ -67,6 +71,9 @@ export function MenuScreen({
         )}
         <button className="btn primary" onClick={onStart} disabled={!ready}>
           {ready ? START : LOADING}
+        </button>
+        <button className="btn ghost" onClick={onChallenge} disabled={!ready}>
+          {CHALLENGE}
         </button>
         <div className="menu-row">
           <button className="btn ghost" onClick={() => onOpen('hangar')}>

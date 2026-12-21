@@ -8,6 +8,8 @@ export function OverScreen({
   newRecord,
   best,
   rank,
+  daily,
+  dailyRank,
   runCoins,
   coins,
   share,
@@ -20,6 +22,10 @@ export function OverScreen({
   best: number;
   /** Место в таблице лидеров; null — сервер не ответил или его нет. */
   rank: number | null;
+  /** Партия была испытанием дня. */
+  daily: boolean;
+  /** Лучшее место в испытании за сегодня; null — сервер не ответил или его нет. */
+  dailyRank: number | null;
   runCoins: number;
   coins: number;
   /** null — «Поделиться» недоступно (вне Telegram, без сервера или старый клиент). */
@@ -31,9 +37,11 @@ export function OverScreen({
   return (
     <Screen>
       <h2 className="title small">Самолёт сбит</h2>
+      {daily && <p className="best">🏆 Испытание дня</p>}
       {newRecord && <p className="record">Новый рекорд!</p>}
       <p className="score-big">{score}</p>
       <p className="best">Рекорд: {best}</p>
+      {dailyRank !== null && <p className="record">Место за сегодня: {dailyRank}</p>}
       {rank !== null && <p className="best">Место в таблице лидеров: {rank}</p>}
       {runCoins > 0 && (
         <p className="wallet" aria-label={`Собрано монет: ${runCoins}, всего ${coins}`}>

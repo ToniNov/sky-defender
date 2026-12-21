@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseClaim, parseLeaderboard, parseReferrals, parseShare, parseSubmit } from './api';
+import { parseClaim, parseDailyBoard, parseLeaderboard, parseReferrals, parseShare, parseSubmit } from './api';
 
 describe('parseLeaderboard', () => {
   it('нормальный ответ сервера', () => {
@@ -39,9 +39,34 @@ describe('parseLeaderboard', () => {
 
 describe('parseSubmit', () => {
   it('рекорд и место', () => {
-    expect(parseSubmit({ best: 500, rank: 3 })).toEqual({ best: 500, rank: 3 });
+    expect(parseSubmit({ best: 500, rank: 3 })).toEqual({ best: 500, rank: 3, daily: null });
     expect(parseSubmit({ best: 500 })).toBeNull();
     expect(parseSubmit(null)).toBeNull();
+  });
+});
+
+describe('parseSubmit: испытание дня', () => {
+  it('место в таблице дня, если партия была испытанием', () => {
+    expect(parseSubmit({ best: 500, rank: 3, daily: { best: 320, rank: 7 } })).toEqual({ best: 500, rank: 3, daily: { best: 320, rank: 7 } });
+    expect(parseSubmit({ best: 500, rank: 3, daily: null })?.daily).toBeNull();
+    expect(parseSubmit({ best: 500, rank: 3, daily: { best: 'x' } })?.daily).toBeNull();
+  });
+});
+
+describe('parseDailyBoard', () => {
+  it('день, топ и своё место', () => {
+    const data = { day: '2026-12-22', top: [{ name: 'Мария', score: 900 }], me: { rank: 4, score: 120 } };
+    expect(parseDailyBoard(data)).toEqual(data);
+    expect(parseDailyBoard({ day: '2026-12-22', top: [], me: null })).toEqual({ day: '2026-12-22', top: [], me: null });
+  });
+
+  it('битые строки отбрасываются, ответ не той формы — null', () => {
+    expect(parseDailyBoard({ day: 'd', top: [{ name: 'Ок', score: 1 }, { name: 2 }], me: { rank: '1' } })).toEqual({
+      day: 'd',
+      top: [{ name: 'Ок', score: 1 }],
+      me: null,
+    });
+    for (const data of [null, {}, { day: 1, top: [] }, { day: 'd', top: 'x' }]) expect(parseDailyBoard(data)).toBeNull();
   });
 });
 

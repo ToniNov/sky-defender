@@ -10,6 +10,7 @@ import { WeaponBadge } from '../ui/WeaponBadge';
 export function Hud({
   score,
   combo,
+  challenge,
   weapon,
   coins,
   lives,
@@ -19,6 +20,8 @@ export function Hud({
 }: {
   score: number;
   combo: number;
+  /** Идёт испытание дня — подпись над очками. */
+  challenge: boolean;
   weapon: Weapon;
   coins: number;
   lives: number;
@@ -30,7 +33,7 @@ export function Hud({
   return (
     <header className="hud">
       <div className="hud-score">
-        <span className="hud-label">Очки</span>
+        <span className="hud-label">{challenge ? 'Испытание дня' : 'Очки'}</span>
         <span className="hud-value">
           {score}
           {combo > 1 && (

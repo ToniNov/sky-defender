@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { trackRun } from '../analytics';
 import { startRun, submitScore } from '../api';
+import { challengeDay } from '../challenge';
 import { unlockAudio } from '../audio';
 import { DEFAULT_WEAPON, type QuestKind, type Weapon } from '../game/balance';
 import type { Phase } from '../game/Game';
@@ -25,6 +26,8 @@ export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Pha
   const [coins, setCoins] = useState(0);
   const [newRecord, setNewRecord] = useState(false);
   const [rank, setRank] = useState<number | null>(null); // место в таблице лидеров после партии
+  const [daily, setDaily] = useState<string | null>(null); // день испытания, если эта партия — испытание дня
+  const [dailyRank, setDailyRank] = useState<number | null>(null); // место в таблице испытания после партии
   const [questToast, setQuestToast] = useState<Quest | null>(null);
   const runRef = useRef<RunStats>(emptyRunStats()); // статистика партии для заданий и монет
   const bankedRef = useRef<RunStats>(emptyRunStats()); // она же на момент прошлого зачисления в прогресс
@@ -69,17 +72,22 @@ export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Pha
     if (phase === 'paused' || phase === 'menu') bank();
   }, [phase, bank]);
 
-  /** Новая партия: сбросить статистику, пересоздать мир, сказать серверу, что начали. Фазу меняет вызывающий. */
-  const start = useCallback(() => {
+  /**
+   * Новая партия: сбросить статистику, пересоздать мир, сказать серверу, что начали. Фазу меняет вызывающий.
+   * challenge — испытание дня: одинаковые для всех волны и снаряжение, своя таблица на сервере.
+   */
+  const start = useCallback((challenge = false) => {
     setNewRecord(false);
     setRank(null);
+    setDailyRank(null);
+    setDaily(challenge ? challengeDay() : null);
     submitRef.current++;
     runRef.current = emptyRunStats();
     bankedRef.current = emptyRunStats();
     toastedRef.current.clear();
     setQuestToast(null);
     setSession((s) => s + 1);
-    startRun();
+    startRun(challenge);
     haptic.impact('medium');
     unlockAudio();
   }, []);
@@ -131,7 +139,9 @@ export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Pha
         // Шлём очки партии: сервер проверяет, можно ли их набрать за время с начала партии
         const id = ++submitRef.current;
         submitScore(final).then((r) => {
-          if (r && id === submitRef.current) setRank(r.rank);
+          if (!r || id !== submitRef.current) return;
+          setRank(r.rank);
+          setDailyRank(r.daily?.rank ?? null);
         });
         setPhase('over');
         haptic.notify(record ? 'success' : 'error');
@@ -141,5 +151,5 @@ export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Pha
     [bank, checkQuests, store, setPhase],
   );
 
-  return { session, ready, events, start, score, lives, weapon, combo, coins, newRecord, rank, questToast };
+  return { session, ready, events, start, daily, score, lives, weapon, combo, coins, newRecord, rank, dailyRank, questToast };
 }

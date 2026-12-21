@@ -574,6 +574,7 @@ export class World {
         beam: this.shots.beam && { ...this.shots.beam },
         festive: this.festive,
         seed: this.seed,
+        wavePlan: [...this.waves.plan],
         snowflakes: this.snow.count,
       }),
       setFestive: (on) => {
