@@ -8,6 +8,7 @@ import { useRun } from './hooks/useRun';
 import { useSettings } from './hooks/useSettings';
 import { useSocial } from './hooks/useSocial';
 import { useTutorial } from './hooks/useTutorial';
+import { AboutScreen } from './screens/AboutScreen';
 import { DailyScreen } from './screens/DailyScreen';
 import { FriendsScreen } from './screens/FriendsScreen';
 import { HangarScreen } from './screens/HangarScreen';
@@ -33,9 +34,10 @@ const canShare = canSubmit && canShareMessage;
 export default function App() {
   const [phase, setPhase] = useState<Phase>('menu');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
-  const close = useCallback(() => setOverlay(null), []);
+  // «Об игре» открывается из настроек — закрытие (кнопка, Esc, «Назад» Telegram) возвращает туда
+  const close = useCallback(() => setOverlay((o) => (o === 'about' ? 'settings' : null)), []);
 
-  useAppShell(phase, setPhase, overlay, close);
+  const shell = useAppShell(phase, setPhase, overlay, close);
   const settings = useSettings();
   const save = useProgress();
   const tutorial = useTutorial(phase);
@@ -92,7 +94,19 @@ export default function App() {
         />
       )}
 
-      {overlay === 'settings' && <SettingsScreen settings={settings.settings} onChange={settings.update} onClose={close} />}
+      {overlay === 'settings' && (
+        <SettingsScreen settings={settings.settings} onChange={settings.update} onAbout={() => setOverlay('about')} onClose={close} />
+      )}
+
+      {overlay === 'about' && (
+        <AboutScreen
+          skin={progress.skins.selected}
+          hasChannel={shell.hasChannel}
+          onChannel={shell.openChannel}
+          onPrivacy={shell.openPrivacy}
+          onClose={close}
+        />
+      )}
 
       {overlay === 'hangar' && (
         <HangarScreen

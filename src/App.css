@@ -593,6 +593,25 @@
   line-height: 1;
 }
 
+.text-link {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.about-tips {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  text-align: left;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .settings {
   width: 100%;
   display: flex;
