@@ -1,14 +1,17 @@
 import { useEffect } from 'react';
 import { music } from '../audio';
 import type { Phase } from '../game/Game';
-import { backButton, initTelegram } from '../telegram';
+import { backButton, initTelegram, openLink, openTelegramLink } from '../telegram';
 import type { Overlay } from './types';
+
+/** Канал или чат игры (https://t.me/…); пока null — на экране «Об игре» кнопки нет. */
+const CHANNEL_URL: string | null = null;
 
 type SetPhase = (update: Phase | ((p: Phase) => Phase)) => void;
 
 /**
  * Оболочка мини-аппа вокруг фаз игры: запуск Telegram, пауза при сворачивании,
- * Esc / P на компьютере, системная кнопка «Назад», музыка только в бою.
+ * Esc / P на компьютере, системная кнопка «Назад», музыка только в бою, ссылки с экрана «Об игре».
  */
 export function useAppShell(phase: Phase, setPhase: SetPhase, overlay: Overlay | null, closeOverlay: () => void) {
   useEffect(() => {
@@ -59,4 +62,11 @@ export function useAppShell(phase: Phase, setPhase: SetPhase, overlay: Overlay |
     if (phase === 'playing') music.start();
     else music.stop();
   }, [phase]);
+
+  return {
+    hasChannel: CHANNEL_URL !== null,
+    openChannel: () => CHANNEL_URL && openTelegramLink(CHANNEL_URL),
+    // privacy.html лежит рядом с игрой (public/); относительный адрес отбрасывает #tgWebAppData и ?query
+    openPrivacy: () => openLink(new URL('privacy.html', location.href).href),
+  };
 }

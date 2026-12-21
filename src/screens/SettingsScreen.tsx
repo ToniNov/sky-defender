@@ -10,10 +10,12 @@ const SETTING_ROWS: { key: keyof Settings; label: string }[] = [
 export function SettingsScreen({
   settings,
   onChange,
+  onAbout,
   onClose,
 }: {
   settings: Settings;
   onChange: (s: Settings) => void;
+  onAbout: () => void;
   onClose: () => void;
 }) {
   return (
@@ -33,6 +35,9 @@ export function SettingsScreen({
           </div>
         ))}
       </div>
+      <button className="btn ghost" onClick={onAbout}>
+        Об игре
+      </button>
       <button className="btn primary" onClick={onClose}>
         Готово
       </button>

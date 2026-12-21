@@ -19,6 +19,7 @@ interface TelegramWebApp {
   setBackgroundColor?(color: string): void;
   shareMessage?(msgId: string, cb?: (sent: boolean) => void): void;
   openTelegramLink?(url: string): void;
+  openLink?(url: string): void;
   HapticFeedback?: {
     impactOccurred(style: ImpactStyle): void;
     notificationOccurred(type: NotificationType): void;
@@ -86,6 +87,12 @@ export const backButton = supports('6.1') ? tg?.BackButton : undefined;
 /** Открыть ссылку t.me внутри Telegram (с 6.1), вне Telegram — в новой вкладке. */
 export function openTelegramLink(url: string) {
   if (supports('6.1') && tg?.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, '_blank');
+}
+
+/** Открыть внешнюю ссылку (не t.me) во встроенном браузере Telegram (с 6.1), вне Telegram — в новой вкладке. */
+export function openLink(url: string) {
+  if (supports('6.1') && tg?.openLink) tg.openLink(url);
   else window.open(url, '_blank');
 }
 
