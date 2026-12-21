@@ -54,6 +54,8 @@ export interface DebugSnapshot {
   beam: { x: number; half: number; top: number; bottom: number } | null;
   /** Идут ли новогодние праздники: снег и подарки. */
   festive: boolean;
+  /** Зерно испытания дня; null — обычная партия. */
+  seed: number | null;
   /** Снежинок на фоне (0 — снега нет). */
   snowflakes: number;
 }

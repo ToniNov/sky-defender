@@ -14,6 +14,7 @@ import {
   type Weapon,
   type WeaponKind,
 } from '../balance';
+import type { Rng } from '../random';
 
 /**
  * Правила боя без Pixi: только числа, никаких спрайтов. Их проверяют тесты Vitest (rules.test.ts).
@@ -25,8 +26,9 @@ export interface Point {
   y: number;
 }
 
-export const rand = (a: number, b: number) => a + Math.random() * (b - a);
-export const randIn = ([a, b]: readonly [number, number]) => rand(a, b);
+/** Случайное от a до b; rng — источник (по умолчанию Math.random, в испытании дня — с зерном). */
+export const rand = (a: number, b: number, rng: Rng = Math.random) => a + rng() * (b - a);
+export const randIn = ([a, b]: readonly [number, number], rng: Rng = Math.random) => rand(a, b, rng);
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Множитель сложности: плавно растёт со временем партии. */

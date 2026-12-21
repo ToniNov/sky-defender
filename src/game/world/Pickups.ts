@@ -1,6 +1,7 @@
 import { Sprite, type Container } from 'pixi.js';
 import { COINS, POWER_UP, WEAPON_KINDS, type PowerUpKind, type WeaponKind } from '../balance';
 import { capsuleTexture, type Textures } from '../textures';
+import type { Rng } from '../random';
 import type { Field } from './Field';
 import type { Player } from './Player';
 import { releaseAll, releaseAt, removeAt, SpritePool } from './pool';
@@ -24,8 +25,9 @@ export interface Capsule {
   cycles: boolean;
 }
 
-const randomCapsule = (): Capsule => ({
-  weapon: WEAPON_KINDS[Math.floor(Math.random() * WEAPON_KINDS.length)],
+/** Капсула с врага: случайный вид, который меняется в полёте. */
+export const randomCapsule = (rng: Rng = Math.random): Capsule => ({
+  weapon: WEAPON_KINDS[Math.floor(rng() * WEAPON_KINDS.length)],
   cycles: true,
 });
 export interface Coin {
