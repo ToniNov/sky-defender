@@ -89,6 +89,7 @@ worker/            API на Cloudflare Workers (свой tsconfig.worker.json, �
 ROADMAP.md         план развития по версиям — задачи брать отсюда
 scripts/map-stack.mjs  расшифровка минифицированного стека по картам исходников
 docs/art-brief.md  бриф на графику кораблей: требования и промпты для генерации моделей
+docs/botfather.md  оформление в BotFather: тексты профиля и мини-аппа, бриф на обложку 640×360, APP_URL после /newapp
 ```
 
 ## Архитектура — важно соблюдать
