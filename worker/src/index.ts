@@ -4,14 +4,17 @@
  *
  *   GET  /api/health       — жив ли сервер
  *   GET  /api/leaderboard  — топ игроков; с заголовком Authorization ещё своё место и таблица среди друзей
- *   POST /api/run          — партия началась: сервер запоминает время старта
- *   POST /api/score        — { score } после партии; принимается, если столько можно набрать за время партии
+ *   GET  /api/daily        — испытание дня: { day, top }; с Authorization ещё своё место
+ *   POST /api/run          — партия началась: сервер запоминает время старта; { daily: true } — испытание дня
+ *   POST /api/score        — { score } после партии; принимается, если столько можно набрать за время партии.
+ *                            Для испытания дня ещё попадает в таблицу дня: ответ { best, rank, daily: { best, rank } }
  *   POST /api/share       — { score } → { id } подготовленного сообщения для WebApp.shareMessage
  *   GET  /api/referrals    — { link, invited, unclaimed }: ссылка-приглашение и сколько друзей пришло
  *   POST /api/referrals/claim — { claimed }: за скольких друзей выдать награду (монеты начисляет игра)
  *   POST /api/errors       — { message, stack, version, platform }: ошибка из игры; без подписи
  *   POST /api/events       — событие аналитики: запуск или итог партии (см. events.ts); без подписи
  */
+import { isDailyRun, oldestKeptDay, utcDay } from './daily';
 import { ERRORS_MAX, errorFingerprint, parseErrorReport } from './errors';
 import { parseEvent } from './events';
 import { type TelegramUser, verifyInitData } from './initData';
@@ -127,16 +130,66 @@ async function recordReferral(env: Env, invitee: number, startParam: string | un
     .run();
 }
 
-/** Партия началась: запоминаем время старта по своим часам — клиенту в этом верить нельзя. */
+/**
+ * Партия началась: запоминаем время старта по своим часам — клиенту в этом верить нельзя.
+ * Испытание дня помечаем днём старта: результат пойдёт в таблицу этого дня.
+ */
 async function startRun(request: Request, env: Env): Promise<Response> {
   const user = (await authorize(request, env))?.user;
   if (!user) return fail('unauthorized', 401);
+  const now = Date.now();
+  const daily = isDailyRun(await request.json().catch(() => null)) ? utcDay(now) : null;
   await env.DB.prepare(
-    'INSERT INTO runs (player_id, started_at) VALUES (?1, ?2) ON CONFLICT (player_id) DO UPDATE SET started_at = excluded.started_at',
+    `INSERT INTO runs (player_id, started_at, daily) VALUES (?1, ?2, ?3)
+     ON CONFLICT (player_id) DO UPDATE SET started_at = excluded.started_at, daily = excluded.daily`,
   )
-    .bind(user.id, Date.now())
+    .bind(user.id, now, daily)
     .run();
-  return json({ ok: true });
+  return json({ ok: true, daily });
+}
+
+async function dailyRankOf(env: Env, day: string, score: number): Promise<number> {
+  const row = await env.DB.prepare('SELECT COUNT(*) AS above FROM daily_scores WHERE day = ? AND score > ?')
+    .bind(day, score)
+    .first<{ above: number }>();
+  return (row?.above ?? 0) + 1;
+}
+
+/** Таблица испытания сегодняшнего дня (UTC); с подписью — ещё своё место. */
+async function dailyBoard(request: Request, env: Env): Promise<Response> {
+  const day = utcDay(Date.now());
+  const { results } = await env.DB.prepare(
+    'SELECT name, score FROM daily_scores WHERE day = ? ORDER BY score DESC, updated_at ASC LIMIT ?',
+  )
+    .bind(day, LEADERBOARD_SIZE)
+    .all<LeaderRow>();
+
+  const user = (await authorize(request, env))?.user;
+  let me: { rank: number; score: number } | null = null;
+  if (user) {
+    const row = await env.DB.prepare('SELECT score FROM daily_scores WHERE day = ? AND player_id = ?')
+      .bind(day, user.id)
+      .first<{ score: number }>();
+    if (row) me = { rank: await dailyRankOf(env, day, row.score), score: row.score };
+  }
+  return json({ day, top: results, me });
+}
+
+/** Результат испытания: лучший за день не уменьшается; заодно удаляем таблицы старше DAILY_KEEP_DAYS. */
+async function recordDaily(env: Env, user: TelegramUser, day: string, score: number, now: number) {
+  const [, upsert] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM daily_scores WHERE day < ?').bind(oldestKeptDay(now)),
+    env.DB.prepare(
+      `INSERT INTO daily_scores (day, player_id, name, score, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT (day, player_id) DO UPDATE SET
+         name = excluded.name,
+         updated_at = CASE WHEN excluded.score > score THEN excluded.updated_at ELSE updated_at END,
+         score = MAX(score, excluded.score)
+       RETURNING score`,
+    ).bind(day, user.id, displayName(user), score, now),
+  ]);
+  const best = (upsert.results[0] as { score: number } | undefined)?.score ?? score;
+  return { best, rank: await dailyRankOf(env, day, best) };
 }
 
 async function submitScore(request: Request, env: Env): Promise<Response> {
@@ -148,9 +201,9 @@ async function submitScore(request: Request, env: Env): Promise<Response> {
 
   const now = Date.now();
   // Партия закрывается при любой попытке: нельзя подождать и прислать то же ещё раз
-  const run = await env.DB.prepare('DELETE FROM runs WHERE player_id = ? RETURNING started_at')
+  const run = await env.DB.prepare('DELETE FROM runs WHERE player_id = ? RETURNING started_at, daily')
     .bind(user.id)
-    .first<{ started_at: number }>();
+    .first<{ started_at: number; daily: string | null }>();
   if (!run) return fail('no-run', 409);
   if (!plausibleScore(score, now - run.started_at)) {
     console.warn('implausible score', user.id, score, now - run.started_at);
@@ -174,7 +227,8 @@ async function submitScore(request: Request, env: Env): Promise<Response> {
     .first<{ best_score: number }>();
 
   const best = row?.best_score ?? score;
-  return json({ best, rank: await rankOf(env, best) });
+  const daily = run.daily ? await recordDaily(env, user, run.daily, score, now) : null;
+  return json({ best, rank: await rankOf(env, best), daily });
 }
 
 async function share(request: Request, env: Env): Promise<Response> {
@@ -299,6 +353,7 @@ export default {
     try {
       if (route === 'GET /api/health') response = json({ ok: true });
       else if (route === 'GET /api/leaderboard') response = await leaderboard(request, env);
+      else if (route === 'GET /api/daily') response = await dailyBoard(request, env);
       else if (route === 'POST /api/run') response = await startRun(request, env);
       else if (route === 'POST /api/errors') response = await reportError(request, env);
       else if (route === 'POST /api/events') response = await recordEvent(request, env);
