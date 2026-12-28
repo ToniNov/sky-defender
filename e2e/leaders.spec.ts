@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SAVE_VERSION } from '../src/progress.ts';
-import { fakeTelegram, snapshot } from './helpers.ts';
+import { fakeTelegram, pickUp, snapshot } from './helpers.ts';
 
 // Адрес API задан в playwright.config.ts; сам сервер подменяем — тесты не зависят от сети
 const API = 'http://api.test';
@@ -72,6 +72,43 @@ test('в Telegram партия засекается на сервере, её о
     { path: '/api/run', auth: `tma ${initData}`, body: { daily: false } },
     { path: '/api/score', auth: `tma ${initData}`, body: { score: 0 } },
   ]);
+});
+
+test('выход с паузы в меню: очки уходят на сервер один раз и попадают в рекорд', async ({ page }) => {
+  await fakeTelegram(page);
+  const sent: { path: string; body: unknown }[] = [];
+  await page.route(/\/api\/(run|score)$/, (r) => {
+    if (r.request().method() === 'OPTIONS') {
+      return r.fulfill({ headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
+    }
+    const path = new URL(r.request().url()).pathname;
+    sent.push({ path, body: r.request().postDataJSON() });
+    return r.fulfill({ json: path === '/api/run' ? { ok: true } : { best: 1, rank: 1 } });
+  });
+  const scores = () => sent.filter((s) => s.path === '/api/score').map((s) => s.body);
+
+  await open(page);
+  await page.getByRole('button', { name: 'Взлететь' }).click();
+  await page.waitForFunction(() => window.__world?.snapshot().alive);
+  await page.evaluate(() => window.__world!.setAutoSpawn(false));
+  await pickUp(page, 'shield');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Пауза' })).toBeVisible();
+  const { score } = await snapshot(page);
+  expect(scores()).toEqual([]); // на самой паузе партия ещё не кончилась
+
+  await page.getByRole('button', { name: 'В меню' }).click();
+  await expect.poll(scores).toEqual([{ score }]);
+  await expect(page.getByText(`Рекорд: ${score}`)).toBeVisible();
+
+  // следующая партия: гибель, экран итогов, меню — тоже одна отправка
+  await page.getByRole('button', { name: 'Взлететь' }).click();
+  await page.waitForFunction(() => window.__world?.snapshot().alive);
+  await page.evaluate(() => window.__world!.crash());
+  await expect(page.getByText('Место в таблице лидеров: 1')).toBeVisible();
+  await page.getByRole('button', { name: 'В меню' }).click();
+  await expect(page.getByRole('button', { name: 'Взлететь' })).toBeVisible();
+  expect(scores()).toEqual([{ score }, { score: 0 }]);
 });
 
 /** Подменённый /api/leaderboard с друзьями (в Telegram запрос идёт с Authorization — нужен ответ на предзапрос CORS). */

@@ -32,6 +32,7 @@ export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Pha
   const runRef = useRef<RunStats>(emptyRunStats()); // статистика партии для заданий и монет
   const bankedRef = useRef<RunStats>(emptyRunStats()); // она же на момент прошлого зачисления в прогресс
   const toastedRef = useRef(new Set<QuestKind>()); // о каких заданиях уже сказали в этой партии
+  const phaseRef = useRef(phase); // прошлая фаза: отличить выход с паузы от выхода с экрана итогов
   const submitRef = useRef(0); // номер отправки рекорда: ответ на старую не должен попасть в новую партию
 
   /** Зачислить монеты, задания и рекорд партии в сохранение. Можно звать сколько угодно раз — ничего не задвоится. */
@@ -67,9 +68,15 @@ export function useRun(store: ProgressStore, phase: Phase, setPhase: (phase: Pha
     return () => clearTimeout(timer);
   }, [questToast]);
 
-  // На паузе и при выходе в меню монеты сохраняем сразу: игру могут закрыть, не доиграв
+  // На паузе монеты сохраняем сразу: игру могут закрыть, не доиграв.
+  // Вышел с паузы в меню — партия кончилась: её очки идут в рекорд и в таблицу, как после гибели
   useEffect(() => {
-    if (phase === 'paused' || phase === 'menu') bank();
+    const quit = phaseRef.current === 'paused' && phase === 'menu';
+    phaseRef.current = phase;
+    if (phase !== 'paused' && phase !== 'menu') return;
+    const final = quit ? runRef.current.score : 0;
+    bank(final);
+    if (final > 0) void submitScore(final);
   }, [phase, bank]);
 
   /**
