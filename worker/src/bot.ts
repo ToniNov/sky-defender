@@ -1,6 +1,6 @@
 /**
  * Ответ бота в чате: на /start — приветствие с кнопкой «Играть».
- * Telegram присылает сообщения на POST /api/bot (вебхук, подключается `npm run bot:webhook`).
+ * Telegram присылает сообщения на POST /api/bot (вебхук); подключает его сам воркер по расписанию — connectWebhook.
  * https://core.telegram.org/bots/api#setwebhook
  */
 import { hmac, safeEqual, toHex } from './initData';
@@ -16,7 +16,7 @@ export const WELCOME_TEXT = [
   'Жми «Играть» — партия идёт пару минут.',
 ].join('\n');
 
-/** Секрет вебхука выводится из токена бота. Та же формула — в scripts/set-webhook.mjs. */
+/** Секрет вебхука выводится из токена бота — отдельный секрет заводить не нужно. */
 export async function webhookSecret(botToken: string): Promise<string> {
   return toHex(await hmac(new TextEncoder().encode('TelegramWebhook'), botToken));
 }
@@ -45,4 +45,33 @@ export function welcomeReply(chatId: number, appUrl: string) {
     text: WELCOME_TEXT,
     reply_markup: { inline_keyboard: [[{ text: '✈️ Играть', url: url.toString() }]] },
   };
+}
+
+/** Вызов Bot API. В текст ошибки попадает только ответ Telegram, но не адрес с токеном. */
+async function callBot(botToken: string, method: string, body: object = {}): Promise<unknown> {
+  const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => null)) as { ok?: boolean; result?: unknown; description?: string } | null;
+  if (!data?.ok) throw new Error(`${method}: ${data?.description ?? res.status}`);
+  return data.result;
+}
+
+/**
+ * Подключить бота к <apiUrl>/api/bot. Зовётся по расписанию и каждый раз обновляет секрет:
+ * после смены токена адрес прежний, а секрет другой. Чужой вебхук не трогает — вернёт 'foreign'.
+ */
+export async function connectWebhook(botToken: string, apiUrl: string): Promise<'connected' | 'refreshed' | 'foreign'> {
+  const url = `${apiUrl}/api/bot`;
+  const info = (await callBot(botToken, 'getWebhookInfo')) as { url?: string };
+  if (info.url && info.url !== url) return 'foreign';
+  await callBot(botToken, 'setWebhook', {
+    url,
+    secret_token: await webhookSecret(botToken),
+    allowed_updates: ['message'],
+    drop_pending_updates: !info.url, // при первом подключении не отвечать на старые /start
+  });
+  return info.url ? 'refreshed' : 'connected';
 }

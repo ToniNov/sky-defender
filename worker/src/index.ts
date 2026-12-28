@@ -15,7 +15,7 @@
  *   POST /api/events       — событие аналитики: запуск или итог партии (см. events.ts); без подписи
  *   POST /api/bot          — вебхук Telegram: на /start отвечает приветствием (см. bot.ts); по секрету в заголовке
  */
-import { isFromTelegram, SECRET_HEADER, startChatId, welcomeReply } from './bot';
+import { connectWebhook, isFromTelegram, SECRET_HEADER, startChatId, welcomeReply } from './bot';
 import { isDailyRun, oldestKeptDay, utcDay } from './daily';
 import { ERRORS_MAX, errorFingerprint, parseErrorReport } from './errors';
 import { parseEvent } from './events';
@@ -29,6 +29,7 @@ export interface Env {
   BOT_TOKEN: string; // секрет: wrangler secret put BOT_TOKEN, локально — worker/.dev.vars
   ALLOWED_ORIGINS: string; // через запятую: откуда игре можно ходить в API
   APP_URL: string; // ссылка на мини-апп (https://t.me/<бот>/<приложение>) для кнопки «Играть»; пусто — делиться нельзя
+  API_URL: string; // адрес самого воркера: сюда Telegram присылает сообщения боту
 }
 
 const LEADERBOARD_SIZE = 50;
@@ -378,5 +379,12 @@ export default {
     }
     for (const [key, value] of Object.entries(cors)) response.headers.set(key, value);
     return response;
+  },
+
+  /** Раз в час (crons в wrangler.toml): бот подключён к этому воркеру. */
+  async scheduled(_event, env): Promise<void> {
+    const result = await connectWebhook(env.BOT_TOKEN, env.API_URL);
+    if (result === 'foreign') console.error('webhook: у бота стоит чужой вебхук, не трогаем');
+    else console.log('webhook:', result);
   },
 } satisfies ExportedHandler<Env>;

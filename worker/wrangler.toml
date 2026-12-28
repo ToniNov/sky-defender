@@ -6,6 +6,10 @@ compatibility_date = "2026-10-01"
 [vars]
 ALLOWED_ORIGINS = "https://toninov.github.io,http://localhost:5173"
 APP_URL = "https://t.me/sky_patrol_game_bot" # ссылка на мини-апп из BotFather, например https://t.me/<бот>/<приложение>; пусто — «Поделиться» выключено
+API_URL = "https://sky-defender-api.sky-defender.workers.dev" # адрес самого воркера: на <API_URL>/api/bot Telegram шлёт сообщения боту
+
+[triggers]
+crons = ["36 * * * *"] # раз в час: подключить бота к воркеру (connectWebhook в src/bot.ts)
 
 [[d1_databases]]
 binding = "DB"

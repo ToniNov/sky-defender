@@ -29,7 +29,6 @@ npm run api:stats    # аналитика по дням за 14 дней: зап
 npm run api:deaths   # где умирают за 7 дней: волна × чем сбит
 npm run api:weapons  # оружие за 7 дней: основное × стартовое — партии, среднее время, очки, волна
 npm run api:deploy   # выложить API (вручную, только по явной просьбе)
-npm run bot:webhook  # подключить ответы бота на /start к API (один раз после выкладки, только по явной просьбе)
 ```
 
 После любых изменений кода запускай `npm run build` — задача не сделана, пока сборка не проходит без ошибок.
@@ -87,7 +86,7 @@ worker/            API на Cloudflare Workers (свой tsconfig.worker.json, �
   src/players.ts     имя для таблицы, проверка присланных очков + тест
   src/share.ts       сообщение «Поделиться результатом» для Bot API savePreparedInlineMessage + тест
   src/referrals.ts   ссылка-приглашение и разбор start_param (ref_<id>) + тест
-  src/bot.ts         ответ бота на /start: приветствие с кнопкой «Играть» (вебхук /api/bot) + тест
+  src/bot.ts         ответ бота на /start: приветствие с кнопкой «Играть» (вебхук /api/bot, подключается сам по расписанию) + тест
   src/events.ts      события аналитики из игры: проверка присланного + тест
   src/errors.ts      отчёты об ошибках из игры: разбор, отпечаток для склейки повторов + тест
   src/daily.ts       испытание дня: день по UTC, срок хранения таблиц + тест
@@ -95,7 +94,6 @@ worker/            API на Cloudflare Workers (свой tsconfig.worker.json, �
   wrangler.toml      конфиг воркера: база D1, ALLOWED_ORIGINS
 ROADMAP.md         план развития по версиям — задачи брать отсюда
 scripts/map-stack.mjs  расшифровка минифицированного стека по картам исходников
-scripts/set-webhook.mjs подключение вебхука бота (npm run bot:webhook)
 scripts/make-cover.mjs обложка мини-аппа 640×360 из картинок кораблей → docs/botfather/cover*.jpg
 docs/art-brief.md  бриф на графику кораблей: требования и промпты для генерации моделей
 docs/botfather.md  оформление в BotFather: тексты профиля и мини-аппа, бриф на обложку 640×360, APP_URL после /newapp

@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isFromTelegram, SECRET_HEADER, startChatId, WELCOME_TEXT, webhookSecret, welcomeReply } from './bot';
+import { connectWebhook, isFromTelegram, SECRET_HEADER, startChatId, WELCOME_TEXT, webhookSecret, welcomeReply } from './bot';
 import worker, { type Env } from './index';
 
 const TOKEN = '123456:TEST-token';
 const start = (text: string, type = 'private') => ({ update_id: 1, message: { text, chat: { id: 42, type } } });
 
 describe('webhookSecret', () => {
-  it('совпадает с формулой из scripts/set-webhook.mjs и подходит под ограничения Telegram', async () => {
+  it('постоянный для токена и подходит под ограничения Telegram', async () => {
     const secret = await webhookSecret(TOKEN);
-    // createHmac('sha256', 'TelegramWebhook').update(TOKEN).digest('hex') — так считает скрипт
+    // createHmac('sha256', 'TelegramWebhook').update(TOKEN).digest('hex')
     expect(secret).toBe('bf32bc9fa6c74aa60230d0317968df0e90be505953f0ab460cae9ac5378b7e0d');
     expect(secret).toMatch(/^[\w-]{1,256}$/);
   });
@@ -69,5 +69,52 @@ describe('POST /api/bot', () => {
 
   it('без верного секрета — 401', async () => {
     expect((await send(JSON.stringify(start('/start')), 'bad')).status).toBe(401);
+  });
+});
+
+describe('connectWebhook', () => {
+  const API = 'https://api.test';
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Подменяет Bot API: какой вебхук стоит сейчас; возвращает список вызовов. */
+  function stubBotApi(currentUrl: string) {
+    const calls: { method: string; body: unknown }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
+      const method = url.split('/').pop() ?? '';
+      calls.push({ method, body: JSON.parse(init.body) });
+      return Response.json({ ok: true, result: method === 'getWebhookInfo' ? { url: currentUrl } : true });
+    });
+    return calls;
+  }
+
+  it('первое подключение: наш адрес, секрет, старые сообщения отброшены', async () => {
+    const calls = stubBotApi('');
+    expect(await connectWebhook(TOKEN, API)).toBe('connected');
+    expect(calls[1]).toEqual({
+      method: 'setWebhook',
+      body: {
+        url: 'https://api.test/api/bot',
+        secret_token: await webhookSecret(TOKEN),
+        allowed_updates: ['message'],
+        drop_pending_updates: true,
+      },
+    });
+  });
+
+  it('уже подключён — обновляет секрет, но ждущие сообщения не теряет', async () => {
+    const calls = stubBotApi('https://api.test/api/bot');
+    expect(await connectWebhook(TOKEN, API)).toBe('refreshed');
+    expect(calls[1]).toMatchObject({ method: 'setWebhook', body: { drop_pending_updates: false } });
+  });
+
+  it('чужой вебхук не трогает', async () => {
+    const calls = stubBotApi('https://other.test/hook');
+    expect(await connectWebhook(TOKEN, API)).toBe('foreign');
+    expect(calls.map((c) => c.method)).toEqual(['getWebhookInfo']);
+  });
+
+  it('отказ Telegram — ошибка без токена в тексте', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ ok: false, description: 'Unauthorized' }, { status: 401 }));
+    await expect(connectWebhook(TOKEN, API)).rejects.toThrow(/^getWebhookInfo: Unauthorized$/);
   });
 });
