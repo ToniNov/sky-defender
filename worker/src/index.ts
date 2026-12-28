@@ -13,7 +13,9 @@
  *   POST /api/referrals/claim — { claimed }: за скольких друзей выдать награду (монеты начисляет игра)
  *   POST /api/errors       — { message, stack, version, platform }: ошибка из игры; без подписи
  *   POST /api/events       — событие аналитики: запуск или итог партии (см. events.ts); без подписи
+ *   POST /api/bot          — вебхук Telegram: на /start отвечает приветствием (см. bot.ts); по секрету в заголовке
  */
+import { isFromTelegram, SECRET_HEADER, startChatId, welcomeReply } from './bot';
 import { isDailyRun, oldestKeptDay, utcDay } from './daily';
 import { ERRORS_MAX, errorFingerprint, parseErrorReport } from './errors';
 import { parseEvent } from './events';
@@ -342,6 +344,13 @@ async function claimReferrals(request: Request, env: Env): Promise<Response> {
   return json({ claimed: results.length });
 }
 
+/** Сообщение боту. На всё, кроме /start, — просто 200, иначе Telegram будет присылать его снова. */
+async function botUpdate(request: Request, env: Env): Promise<Response> {
+  if (!(await isFromTelegram(request.headers.get(SECRET_HEADER), env.BOT_TOKEN))) return fail('unauthorized', 401);
+  const chatId = startChatId(await request.json().catch(() => null));
+  return json(chatId !== null && env.APP_URL ? welcomeReply(chatId, env.APP_URL) : { ok: true });
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const cors = corsHeaders(request, env);
@@ -361,6 +370,7 @@ export default {
       else if (route === 'POST /api/share') response = await share(request, env);
       else if (route === 'GET /api/referrals') response = await referrals(request, env);
       else if (route === 'POST /api/referrals/claim') response = await claimReferrals(request, env);
+      else if (route === 'POST /api/bot') response = await botUpdate(request, env);
       else response = fail('not-found', 404);
     } catch (err) {
       console.error(err);
