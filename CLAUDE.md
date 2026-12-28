@@ -86,6 +86,7 @@ worker/            API на Cloudflare Workers (свой tsconfig.worker.json, �
   src/players.ts     имя для таблицы, проверка присланных очков + тест
   src/share.ts       сообщение «Поделиться результатом» для Bot API savePreparedInlineMessage + тест
   src/referrals.ts   ссылка-приглашение и разбор start_param (ref_<id>) + тест
+  src/bot.ts         ответ бота на /start: приветствие с кнопкой «Играть» (вебхук /api/bot, подключается сам по расписанию) + тест
   src/events.ts      события аналитики из игры: проверка присланного + тест
   src/errors.ts      отчёты об ошибках из игры: разбор, отпечаток для склейки повторов + тест
   src/daily.ts       испытание дня: день по UTC, срок хранения таблиц + тест

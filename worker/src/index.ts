@@ -13,7 +13,9 @@
  *   POST /api/referrals/claim — { claimed }: за скольких друзей выдать награду (монеты начисляет игра)
  *   POST /api/errors       — { message, stack, version, platform }: ошибка из игры; без подписи
  *   POST /api/events       — событие аналитики: запуск или итог партии (см. events.ts); без подписи
+ *   POST /api/bot          — вебхук Telegram: на /start отвечает приветствием (см. bot.ts); по секрету в заголовке
  */
+import { connectWebhook, isFromTelegram, SECRET_HEADER, startChatId, welcomeReply } from './bot';
 import { isDailyRun, oldestKeptDay, utcDay } from './daily';
 import { ERRORS_MAX, errorFingerprint, parseErrorReport } from './errors';
 import { parseEvent } from './events';
@@ -27,6 +29,7 @@ export interface Env {
   BOT_TOKEN: string; // секрет: wrangler secret put BOT_TOKEN, локально — worker/.dev.vars
   ALLOWED_ORIGINS: string; // через запятую: откуда игре можно ходить в API
   APP_URL: string; // ссылка на мини-апп (https://t.me/<бот>/<приложение>) для кнопки «Играть»; пусто — делиться нельзя
+  API_URL: string; // адрес самого воркера: сюда Telegram присылает сообщения боту
 }
 
 const LEADERBOARD_SIZE = 50;
@@ -342,6 +345,13 @@ async function claimReferrals(request: Request, env: Env): Promise<Response> {
   return json({ claimed: results.length });
 }
 
+/** Сообщение боту. На всё, кроме /start, — просто 200, иначе Telegram будет присылать его снова. */
+async function botUpdate(request: Request, env: Env): Promise<Response> {
+  if (!(await isFromTelegram(request.headers.get(SECRET_HEADER), env.BOT_TOKEN))) return fail('unauthorized', 401);
+  const chatId = startChatId(await request.json().catch(() => null));
+  return json(chatId !== null && env.APP_URL ? welcomeReply(chatId, env.APP_URL) : { ok: true });
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const cors = corsHeaders(request, env);
@@ -361,6 +371,7 @@ export default {
       else if (route === 'POST /api/share') response = await share(request, env);
       else if (route === 'GET /api/referrals') response = await referrals(request, env);
       else if (route === 'POST /api/referrals/claim') response = await claimReferrals(request, env);
+      else if (route === 'POST /api/bot') response = await botUpdate(request, env);
       else response = fail('not-found', 404);
     } catch (err) {
       console.error(err);
@@ -368,5 +379,12 @@ export default {
     }
     for (const [key, value] of Object.entries(cors)) response.headers.set(key, value);
     return response;
+  },
+
+  /** Раз в час (crons в wrangler.toml): бот подключён к этому воркеру. */
+  async scheduled(_event, env): Promise<void> {
+    const result = await connectWebhook(env.BOT_TOKEN, env.API_URL);
+    if (result === 'foreign') console.error('webhook: у бота стоит чужой вебхук, не трогаем');
+    else console.log('webhook:', result);
   },
 } satisfies ExportedHandler<Env>;
